@@ -1,3 +1,12 @@
+# 0.134.4 (2026.12.14)
+
+## Bugfixes / Chore
+* Agent instructions consolidated into AGENTS.md, shared by all coding agents.
+
+
+
+---
+
 # 0.134.3 (2026.11.13)
 
 ## Bugfixes / Chore
