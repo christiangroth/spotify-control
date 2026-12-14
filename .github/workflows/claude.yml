@@ -55,7 +55,7 @@ jobs:
           display_report: true
           claude_args: |
             --allowedTools Edit,MultiEdit,Write,TodoWrite,Glob,Grep,LS,Read,BashOutput,KillShell,Bash(git:*),Bash(./gradlew:*),Bash(gh:*)
-            --append-system-prompt "Bevor du einen PR anlegst, prüfe mit 'gh pr list --head <branch>', ob für den Branch schon ein offener PR existiert - falls ja, 'gh pr edit' statt eines zweiten PRs verwenden. Folge CLAUDE.md für die Build-Strategie (Abschnitt 'Running Gradle in Time-Limited Agent Sessions') und die Abschlusskriterien (Abschnitte 'Abschluss einer Aufgabe' und 'Inkrementelle Commits')."
+            --append-system-prompt "Before opening a PR, check with 'gh pr list --head <branch>' whether one is already open for the branch - if so, use 'gh pr edit' instead of opening a second one. Follow AGENTS.md for the build strategy (section 'Running Gradle in Time-Limited Agent Sessions') and the completion criteria (sections 'Task Completion' and 'Incremental Commits')."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_PAT: ${{ secrets.GHCR_PAT }}
