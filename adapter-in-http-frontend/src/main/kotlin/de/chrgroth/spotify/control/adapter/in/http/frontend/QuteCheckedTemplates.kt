@@ -29,6 +29,9 @@ import kotlinx.datetime.LocalDate
 object Templates {
 
   @JvmStatic
+  external fun more(): TemplateInstance
+
+  @JvmStatic
   external fun health(stats: HealthStats): TemplateInstance
 
   @JvmStatic

@@ -28,6 +28,22 @@ interface AppMessages {
   @Message
   fun commonRequestFailed(): String
 
+  // more page
+  @Message
+  fun moreLanguageLabel(): String
+
+  @Message
+  fun moreReleaseNotesLabel(): String
+
+  @Message
+  fun moreSystemHeading(): String
+
+  @Message
+  fun moreExternalHeading(): String
+
+  @Message
+  fun moreMaintenanceHeading(): String
+
   // layout / navbar
   @Message
   fun layoutTabHomeLabel(): String

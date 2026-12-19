@@ -1,0 +1,146 @@
+{#include layout.html}
+    {#title}{msg:commonAppName()} – {msg:layoutTabMoreLabel()}{/title}
+    {#pageTitle}{msg:layoutTabMoreLabel()}{/pageTitle}
+    {#scripts}<script src="/settings-utils.js"></script>{/scripts}
+    {#content}
+    <div class="app-page-container py-3 px-3" data-testid="more-page">
+        <div id="status-banner" class="alert d-none shadow" role="alert" style="position:fixed;left:14px;right:14px;bottom:calc(var(--app-tab-height) + env(safe-area-inset-bottom) + 8px);z-index:1070;"></div>
+
+        <div class="app-list">
+            <div class="app-row">
+                <div class="app-row-main"><div class="app-row-title">{msg:moreLanguageLabel()}</div></div>
+                <button type="button" id="language-toggle" class="btn btn-sm btn-outline-secondary fw-bold" data-testid="language-toggle-button" title="{msg:layoutLanguageToggleLabel()}" aria-label="{msg:layoutLanguageToggleLabel()}">
+                    <span class="language-toggle-label-en" aria-hidden="true">EN</span>
+                    <span class="language-toggle-label-xx" aria-hidden="true">_</span>
+                </button>
+            </div>
+            <a href="/docs/releasenotes/RELEASENOTES.md" class="app-row" data-testid="version-link">
+                <div class="app-row-main">
+                    <div class="app-row-title">{msg:moreReleaseNotesLabel()}</div>
+                    <div class="app-row-sub">{appBuildVersion}</div>
+                </div>
+                <i class="bi bi-chevron-right text-secondary"></i>
+            </a>
+        </div>
+
+        <h2 class="app-h2">{msg:moreSystemHeading()}</h2>
+        <div class="app-list" data-testid="technical-menu">
+            <a href="/health" class="app-row" data-testid="health-link"><i class="bi bi-activity"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavHealthLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="/outbox-viewer" class="app-row" data-testid="outbox-viewer-link"><i class="bi bi-clock-fill"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavOutboxLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="/catalog-sync" class="app-row" data-testid="catalog-sync-link"><i class="bi bi-arrow-repeat"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavCatalogSyncLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="/logs-viewer" class="app-row" data-testid="logs-viewer-link"><i class="bi bi-exclamation-circle"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavLogsUiLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="/mongodb-viewer" class="app-row" data-testid="mongodb-viewer-link"><i class="bi bi-database"></i><div class="app-row-main"><div class="app-row-title">MongoDB {msg:layoutNavMongodbViewerLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="/config" class="app-row" data-testid="config-link"><i class="bi bi-gear"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavConfigLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="/spotify-debug" class="app-row" data-testid="spotify-debug-link"><i class="bi bi-bug"></i><div class="app-row-main"><div class="app-row-title">Spotify {msg:layoutNavSpotifyDebugLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+        </div>
+
+        <h2 class="app-h2">{msg:moreExternalHeading()}</h2>
+        <div class="app-list">
+            {#if grafanaCloudStackUrl}
+            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-overview/overview" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-overview-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaOverviewLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-logs/quarkus-logs" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-logs-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaLogsLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-technical/technical-overview" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-technical-overview-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaTechnicalLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-domain/domain-overview" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-domain-overview-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaDomainLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+            {/if}
+            <a href="https://cloud.mongodb.com/v2/699f08e3a7adcacf36dd2d4a#/explorer" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="mongodb-atlas-link"><i class="bi bi-database"></i><div class="app-row-main"><div class="app-row-title">MongoDB {msg:layoutNavMongodbAtlasLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+            <a href="/docs/arc42/arc42.md" class="app-row" data-testid="docs-link"><i class="bi bi-book"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavDocsLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
+            <a href="https://github.com/christiangroth/spotify-control" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="github-link"><i class="bi bi-github"></i><div class="app-row-main"><div class="app-row-title">GitHub {msg:layoutNavGithubLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+            <a href="https://developer.spotify.com/documentation/web-api" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="spotify-api-link"><i class="bi bi-spotify" aria-label="{msg:commonSpotifyLogoAriaLabel()}"></i><div class="app-row-main"><div class="app-row-title">Spotify {msg:layoutNavSpotifyApiLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
+        </div>
+
+        <h2 class="app-h2">{msg:moreMaintenanceHeading()}</h2>
+        <div class="app-list" style="border-color:#5a2a2f;" data-testid="maintenance">
+            <div class="app-row">
+                <div class="app-row-main"><div>{playback:playbackDataHeading()}</div><div class="small text-secondary">{playback:playbackDataDescription()}</div></div>
+                <button id="rebuild-playback-btn" class="btn btn-spotify btn-sm">{playback:playbackDataRebuildButton()}</button>
+            </div>
+            <div class="app-row">
+                <div class="app-row-main"><div>{playback:playbackMissingArtistsHeading()}</div><div class="small text-secondary">{playback:playbackMissingArtistsDescription()}</div></div>
+                <button id="sync-missing-artists-btn" class="btn btn-spotify btn-sm">{playback:playbackMissingArtistsSyncButton()}</button>
+            </div>
+            <div class="app-row">
+                <div class="app-row-main"><div>{playback:playbackPollingHeading()}</div><div class="small text-secondary">{playback:playbackPollingDescription()}</div></div>
+                <button id="poll-now-btn" class="btn btn-spotify btn-sm">{playback:playbackPollingButton()}</button>
+            </div>
+            <div class="app-row">
+                <div class="app-row-main"><div>{catalog:catalogResyncHeading()}</div><div class="small text-secondary">{catalog:catalogResyncDescription()}</div></div>
+                <button id="resync-catalog-btn" class="btn btn-spotify btn-sm">{catalog:catalogResyncButton()}</button>
+            </div>
+            <div class="app-row">
+                <div class="app-row-main"><div class="text-danger">{catalog:catalogWipeCatalogLabel()}</div><div class="small text-secondary">{catalog:catalogWipeDescription()}</div></div>
+                <button id="wipe-catalog-btn" class="btn btn-danger btn-sm">{catalog:catalogWipeCatalogLabel()}</button>
+            </div>
+        </div>
+
+        <div class="app-list mt-4">
+            <a href="/logout" class="app-row justify-content-center text-danger" data-testid="logout-link">{msg:commonLogout()}</a>
+        </div>
+
+        <!-- Wipe Catalog Confirmation Modal -->
+        <div class="modal fade" id="wipe-catalog-modal" tabindex="-1" aria-labelledby="wipe-catalog-modal-label" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content bg-dark border-secondary">
+                    <div class="modal-header border-secondary">
+                        <h5 class="modal-title" id="wipe-catalog-modal-label" style="color:var(--color-text-primary);">{catalog:catalogWipeModalTitle()}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{catalog:catalogWipeModalCloseAriaLabel()}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p style="color:var(--color-text-muted);font-size:.9rem;">{catalog:catalogWipeModalBodyBeforeWord()} <strong style="color:var(--color-text-primary);">{catalog:catalogWipeConfirmWord()}</strong> {catalog:catalogWipeModalBodyAfterWord()}</p>
+                        <input type="text" id="wipe-confirm-input" class="form-control"
+                               style="background-color:#111;border-color:var(--color-border-muted);color:var(--color-text-primary);"
+                               placeholder="{catalog:catalogWipeConfirmPlaceholder()}" autocomplete="off">
+                    </div>
+                    <div class="modal-footer border-secondary">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{catalog:catalogWipeModalCancelButton()}</button>
+                        <button type="button" id="wipe-confirm-btn" class="btn btn-danger btn-sm">{catalog:catalogWipeCatalogLabel()}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('rebuild-playback-btn').addEventListener('click', function() {
+            postWithButton(this, '/settings/playback/rebuild', '{playback:playbackDataRebuildSuccess()}', '{playback:playbackDataRebuildErrorPrefix()}');
+        });
+        document.getElementById('sync-missing-artists-btn').addEventListener('click', function() {
+            postWithButton(this, '/settings/playback/sync-missing-artists', '{playback:playbackMissingArtistsSyncSuccess()}', '{playback:playbackMissingArtistsSyncErrorPrefix()}');
+        });
+        document.getElementById('poll-now-btn').addEventListener('click', function() {
+            postWithButton(this, '/settings/playback/poll', '{playback:playbackPollingSuccess()}', '{playback:playbackPollingErrorPrefix()}');
+        });
+        document.getElementById('resync-catalog-btn').addEventListener('click', function() {
+            postWithButton(this, '/settings/playback/resync-catalog', '{catalog:catalogResyncSuccessMessage()}', '{catalog:catalogResyncErrorPrefix()}');
+        });
+
+        (function() {
+            const wipeModalEl = document.getElementById('wipe-catalog-modal');
+            const wipeModal = bootstrap.Modal.getOrCreateInstance(wipeModalEl);
+
+            document.getElementById('wipe-catalog-btn').addEventListener('click', function() {
+                document.getElementById('wipe-confirm-input').value = '';
+                document.getElementById('wipe-confirm-input').style.borderColor = '';
+                wipeModal.show();
+            });
+
+            wipeModalEl.addEventListener('shown.bs.modal', function() {
+                document.getElementById('wipe-confirm-input').focus();
+            });
+
+            document.getElementById('wipe-confirm-input').addEventListener('input', function() {
+                this.style.borderColor = '';
+            });
+
+            document.getElementById('wipe-confirm-btn').addEventListener('click', function() {
+                const input = document.getElementById('wipe-confirm-input').value.trim().toLowerCase();
+                if (input !== '{catalog:catalogWipeConfirmWord()}') {
+                    document.getElementById('wipe-confirm-input').style.borderColor = 'var(--color-danger)';
+                    return;
+                }
+                wipeModal.hide();
+                postWithButton(document.getElementById('wipe-catalog-btn'), '/catalog/wipe', '{catalog:catalogWipeSuccessMessage()}', '{catalog:catalogWipeErrorPrefix()}');
+            });
+        })();
+    </script>
+    {/content}
+{/include}
