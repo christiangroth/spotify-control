@@ -5,17 +5,17 @@ import io.restassured.RestAssured.given
 import org.hamcrest.CoreMatchers.containsString
 import org.junit.jupiter.api.Test
 
-// Renders the real /playback page against the packaged artifact, exercising the DashboardStats Qute binding -
-// the same class of untyped `Template.data()` reflection gap fixed for /dashboard (#885/#888).
+// Renders the real /more page against the packaged artifact, exercising the maintenance section that replaced the
+// Playback page (checked template with computed globals in the shell).
 @QuarkusIntegrationTest
-class PlaybackCheckIT {
+class MoreCheckIT {
 
   @Test
-  fun `playback page renders successfully for a fresh user`() {
+  fun `more page renders successfully for a fresh user`() {
     given()
       .cookie("spotify-session", SessionCookieForge.forgeSessionCookie("it-test-playback-user"))
       .`when`()
-      .get("/playback")
+      .get("/more")
       .then()
       .statusCode(200)
       .contentType(containsString("text/html"))
