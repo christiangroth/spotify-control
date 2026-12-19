@@ -4,11 +4,9 @@ import de.chrgroth.spotify.control.domain.model.playlist.PlaylistInfo
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistSyncStatus
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistPort
-import de.chrgroth.spotify.control.domain.port.`in`.user.UserProfilePort
 import de.chrgroth.spotify.control.domain.port.out.infra.ResponseTimingPort
 import io.quarkus.qute.TemplateInstance
 import io.quarkus.security.Authenticated
-import io.quarkus.security.identity.SecurityIdentity
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.Path
@@ -20,8 +18,6 @@ import kotlin.time.Instant
 @ApplicationScoped
 @Suppress("Unused")
 class PlaylistsResource(
-  private val securityIdentity: SecurityIdentity,
-  private val userProfile: UserProfilePort,
   private val playlist: PlaylistPort,
   private val playlistCheckPort: PlaylistCheckPort,
   private val httpResponseMetrics: ResponseTimingPort,
@@ -32,7 +28,6 @@ class PlaylistsResource(
   @Authenticated
   @Produces(MediaType.TEXT_HTML)
   fun settings(): TemplateInstance = httpResponseMetrics.timed("page.playlist.settings-tab") {
-    val displayName = userProfile.getDisplayName() ?: securityIdentity.principal.name
     val sortedEntries = playlist.getPlaylistSettingsView().entries.sortedBy { it.playlist.name }
     val padWidth = sortedEntries.size.toString().length
     val rows = sortedEntries.mapIndexed { index, entry ->
@@ -44,7 +39,7 @@ class PlaylistsResource(
         numberOfMissingArtists = entry.numberOfMissingArtists,
       )
     }
-    SettingsTemplates.playlist(displayName, rows)
+    SettingsTemplates.playlist(rows)
   }
 
   data class PlaylistRow(
@@ -67,6 +62,6 @@ class PlaylistsResource(
   @Produces(MediaType.TEXT_HTML)
   fun checks(): TemplateInstance = httpResponseMetrics.timed("page.playlist.checks-tab") {
     val dashboard = playlistCheckPort.getCheckDashboard()
-    Templates.`playlist-checks`(dashboard.displayName.ifEmpty { securityIdentity.principal.name }, PlaylistChecksResource.buildCheckGroups(dashboard))
+    Templates.`playlist-checks`(PlaylistChecksResource.buildCheckGroups(dashboard))
   }
 }

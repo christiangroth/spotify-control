@@ -1,11 +1,9 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.SingularityPort
-import de.chrgroth.spotify.control.domain.port.`in`.user.UserProfilePort
 import de.chrgroth.spotify.control.domain.port.out.infra.ResponseTimingPort
 import io.quarkus.qute.TemplateInstance
 import io.quarkus.security.Authenticated
-import io.quarkus.security.identity.SecurityIdentity
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.GET
 import jakarta.ws.rs.POST
@@ -19,8 +17,6 @@ import jakarta.ws.rs.core.Response
 @ApplicationScoped
 @Suppress("Unused")
 class SingularityChallengersResource(
-  private val securityIdentity: SecurityIdentity,
-  private val userProfile: UserProfilePort,
   private val singularityPort: SingularityPort,
   private val httpResponseMetrics: ResponseTimingPort,
 ) {
@@ -29,8 +25,7 @@ class SingularityChallengersResource(
   @Authenticated
   @Produces(MediaType.TEXT_HTML)
   fun challengers(): TemplateInstance = httpResponseMetrics.timed("page.playlist.challengers-tab") {
-    val displayName = userProfile.getDisplayName() ?: securityIdentity.principal.name
-    Templates.`singularity-challengers`(displayName, singularityPort.getChallengerGroups())
+    Templates.`singularity-challengers`(singularityPort.getChallengerGroups())
   }
 
   @POST

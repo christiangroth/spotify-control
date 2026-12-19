@@ -5,9 +5,7 @@ import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckDashboard
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
 import de.chrgroth.spotify.control.domain.port.out.infra.ResponseTimingPort
-import io.quarkus.qute.TemplateInstance
 import io.quarkus.security.Authenticated
-import io.quarkus.security.identity.SecurityIdentity
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.ws.rs.Consumes
 import jakarta.ws.rs.GET
@@ -17,6 +15,7 @@ import jakarta.ws.rs.PathParam
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
+import java.net.URI
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -26,18 +25,14 @@ import kotlin.time.toJavaInstant
 @ApplicationScoped
 @Suppress("Unused")
 class PlaylistChecksResource(
-  private val securityIdentity: SecurityIdentity,
   private val playlistCheckPort: PlaylistCheckPort,
   private val httpResponseMetrics: ResponseTimingPort,
 ) {
 
   @GET
-  @Authenticated
   @Produces(MediaType.TEXT_HTML)
-  fun playlistChecks(): TemplateInstance = httpResponseMetrics.timed("page.playlist.checks") {
-    val dashboard = playlistCheckPort.getCheckDashboard()
-    Templates.`playlist-checks`(dashboard.displayName.ifEmpty { securityIdentity.principal.name }, buildCheckGroups(dashboard))
-  }
+  @Authenticated
+  fun playlistChecks(): Response = Response.seeOther(URI.create("/playlists/checks")).build()
 
   @POST
   @Authenticated

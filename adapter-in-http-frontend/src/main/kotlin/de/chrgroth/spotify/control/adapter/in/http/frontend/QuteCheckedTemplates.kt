@@ -126,10 +126,10 @@ object Templates {
   external fun `playback-event-viewer`(result: PlaybackEventViewerResult, prevDate: LocalDate, nextDate: LocalDate, today: LocalDate): TemplateInstance
 
   @JvmStatic
-  external fun `playlist-checks`(displayName: String, groups: List<PlaylistChecksResource.PlaylistCheckGroup>): TemplateInstance
+  external fun `playlist-checks`(groups: List<PlaylistChecksResource.PlaylistCheckGroup>): TemplateInstance
 
   @JvmStatic
-  external fun `singularity-challengers`(displayName: String, groups: List<SingularityChallengerGroup>): TemplateInstance
+  external fun `singularity-challengers`(groups: List<SingularityChallengerGroup>): TemplateInstance
 
   @JvmStatic
   external fun `singularity-artists`(artists: List<SingularityArtistReview>): TemplateInstance
@@ -163,7 +163,7 @@ object Templates {
 object SettingsTemplates {
 
   @JvmStatic
-  external fun playlist(displayName: String, rows: List<PlaylistsResource.PlaylistRow>): TemplateInstance
+  external fun playlist(rows: List<PlaylistsResource.PlaylistRow>): TemplateInstance
 
   @JvmStatic
   external fun `follow-suggestions`(
