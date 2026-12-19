@@ -498,7 +498,9 @@
     <nav class="app-tabbar" data-testid="tab-bar">
         <a href="/dashboard" data-tab="home" data-testid="tab-home"><i class="bi bi-house-fill"></i>{msg:layoutTabHomeLabel()}</a>
         <a href="/stats" data-tab="stats" data-testid="tab-stats"><i class="bi bi-bar-chart-fill"></i>{msg:layoutTabStatsLabel()}</a>
-        <a href="/playlists/settings" data-tab="playlists" data-testid="tab-playlists"><i class="bi bi-music-note-list"></i>{msg:layoutTabPlaylistsLabel()}</a>
+        <a href="/playlists/settings" data-tab="playlists" data-testid="tab-playlists"><i class="bi bi-music-note-list"></i>{msg:layoutTabPlaylistsLabel()}
+            {#let playlistBadge=openCheckCount}{#if playlistBadge > 0}<span class="app-badge red" data-testid="tab-playlists-badge">{playlistBadge.formatted}</span>{/if}{/let}
+        </a>
         <a href="/following" data-tab="artists" data-testid="tab-artists"><i class="bi bi-people-fill"></i>{msg:layoutTabArtistsLabel()}
             {#let artistBadge=followSuggestionCount.plus(undecidedArtistCount)}{#if artistBadge > 0}<span class="app-badge" data-testid="tab-artists-badge">{artistBadge.formatted}</span>{/if}{/let}
         </a>
