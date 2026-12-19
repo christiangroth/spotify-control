@@ -16,12 +16,18 @@ class FollowSuggestionsViewRepositoryAdapter(
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : FollowSuggestionsViewRepositoryPort {
 
+  // read on every page render (navbar badge), written only by the rebuild
+  private val cache = SingletonCache<FollowSuggestionsView>()
+
   override fun save(view: FollowSuggestionsView) {
     mongoQueryMetrics.saveSingleton(followSuggestionsViewDocumentRepository, "app_follow_suggestions_view", view.toDocument())
+    cache.put(view)
   }
 
   override fun find(): FollowSuggestionsView? =
-    mongoQueryMetrics.findSingleton(followSuggestionsViewDocumentRepository, "app_follow_suggestions_view")?.toDomain()
+    cache.get { mongoQueryMetrics.findSingleton(followSuggestionsViewDocumentRepository, "app_follow_suggestions_view")?.toDomain() }
+
+  fun invalidateCache() = cache.invalidate()
 
   private fun FollowSuggestionsViewDocument.toDomain() = FollowSuggestionsView(
     followCandidates = followCandidates.map { candidate ->

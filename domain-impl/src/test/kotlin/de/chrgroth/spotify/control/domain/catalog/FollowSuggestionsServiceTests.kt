@@ -224,29 +224,6 @@ class FollowSuggestionsServiceTests {
   }
 
   @Test
-  fun `getFollowSuggestionsView loads the view from the repository only once`() {
-    every { followSuggestionsViewRepository.find() } returns FollowSuggestionsView()
-
-    service.getFollowSuggestionsView()
-    service.getFollowSuggestionsView()
-
-    verify(exactly = 1) { followSuggestionsViewRepository.find() }
-  }
-
-  @Test
-  fun `getFollowSuggestionsView returns the rebuilt view without reading the repository`() {
-    every { appArtistRepository.findFollowed() } returns emptyList()
-    every { aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.WEEK, any(), any()) } returns emptyList()
-    every { followSuggestionsViewRepository.save(any()) } just runs
-
-    service.rebuildFollowSuggestionsView()
-    val result = service.getFollowSuggestionsView()
-
-    assertThat(result).isEqualTo(FollowSuggestionsView(followCandidates = emptyList(), unfollowCandidates = emptyList()))
-    verify(exactly = 0) { followSuggestionsViewRepository.find() }
-  }
-
-  @Test
   fun `handle RebuildFollowSuggestions skips when no user exists`() {
     every { currentUserResolver.userId() } returns null
 
