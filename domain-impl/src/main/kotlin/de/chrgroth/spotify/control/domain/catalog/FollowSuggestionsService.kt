@@ -52,11 +52,18 @@ class FollowSuggestionsService(
   private val followMinOccurrences: Int,
 ) : FollowSuggestionsPort {
 
+  // The view is read on every page render (navbar badge) but only changes via rebuildFollowSuggestionsView in this
+  // single-instance app, so it is kept in memory after the first read instead of loading the document each time.
+  @Volatile
+  private var cachedView: FollowSuggestionsView? = null
+
   override fun getFollowSuggestionsView(): FollowSuggestionsView =
-    followSuggestionsViewRepository.find() ?: FollowSuggestionsView()
+    cachedView ?: (followSuggestionsViewRepository.find() ?: FollowSuggestionsView()).also { cachedView = it }
 
   override fun rebuildFollowSuggestionsView() {
-    followSuggestionsViewRepository.save(FollowSuggestionsView(findFollowCandidates(), findUnfollowCandidates()))
+    val view = FollowSuggestionsView(findFollowCandidates(), findUnfollowCandidates())
+    followSuggestionsViewRepository.save(view)
+    cachedView = view
   }
 
   override fun handle(event: DomainOutboxEvent.RebuildFollowSuggestions): Either<DomainError, Unit> {
