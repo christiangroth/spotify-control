@@ -12,6 +12,7 @@ import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPort
 import jakarta.enterprise.context.ApplicationScoped
+import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
@@ -23,6 +24,10 @@ class AppArtistRepositoryAdapter(
   private val appArtistDocumentRepository: AppArtistDocumentRepository,
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : AppArtistRepositoryPort {
+
+  // names are looked up on nearly every page request; entries are dropped by every write that can change them and
+  // repopulated on the next read (single instance, all writes go through this adapter)
+  private val byId = ConcurrentHashMap<String, AppArtist>()
 
   override fun upsertAll(items: List<AppArtist>) {
     if (items.isEmpty()) return
@@ -53,6 +58,7 @@ class AppArtistRepositoryAdapter(
       }
       collection.bulkWrite(requests, BulkWriteOptions().ordered(false))
     }
+    items.forEach { byId.remove(it.id.value) }
   }
 
   override fun findAll(): List<AppArtist> =
@@ -82,12 +88,17 @@ class AppArtistRepositoryAdapter(
 
   override fun findByArtistIds(artistIds: Set<ArtistId>): List<AppArtist> {
     if (artistIds.isEmpty()) return emptyList()
-    return mongoQueryMetrics.timed("app_artist.findByArtistIds") {
+    val cached = artistIds.mapNotNull { byId[it.value] }
+    if (cached.size == artistIds.size) return cached
+    val missing = artistIds.filter { it.value !in byId }
+    val loaded = mongoQueryMetrics.timed("app_artist.findByArtistIds") {
       appArtistDocumentRepository.mongoCollection()
-        .find(Filters.`in`(ID_FIELD, artistIds.map { it.value }))
+        .find(Filters.`in`(ID_FIELD, missing.map { it.value }))
         .toList()
         .map { it.toDomain() }
     }
+    loaded.forEach { byId[it.id.value] = it }
+    return cached + loaded
   }
 
   override fun findFollowed(): List<AppArtist> =
@@ -142,6 +153,7 @@ class AppArtistRepositoryAdapter(
           Updates.set(SYNC_STATUS_FIELD, status.name),
         )
     }
+    byId.remove(artistId.value)
   }
 
   override fun setFollowed(artistId: ArtistId, followed: Boolean, followedSince: Instant?) {
@@ -155,6 +167,7 @@ class AppArtistRepositoryAdapter(
           ),
         )
     }
+    byId.remove(artistId.value)
   }
 
   override fun touchFollowedSync(artistIds: Set<ArtistId>, syncedAt: Instant) {
@@ -166,6 +179,7 @@ class AppArtistRepositoryAdapter(
           Updates.set(LAST_FOLLOW_SYNC_FIELD, syncedAt.toJavaInstant()),
         )
     }
+    artistIds.forEach { byId.remove(it.value) }
   }
 
   override fun initializeSingularityIncluded(includedArtistIds: Set<ArtistId>) {
@@ -175,6 +189,7 @@ class AppArtistRepositoryAdapter(
       collection.updateMany(Filters.`in`(ID_FIELD, includedIds), Updates.set(SINGULARITY_INCLUDED_FIELD, true))
       collection.updateMany(Filters.nin(ID_FIELD, includedIds), Updates.set(SINGULARITY_INCLUDED_FIELD, false))
     }
+    byId.clear()
   }
 
   override fun setSingularityIncluded(artistId: ArtistId, included: Boolean) {
@@ -188,6 +203,7 @@ class AppArtistRepositoryAdapter(
           ),
         )
     }
+    byId.remove(artistId.value)
   }
 
   override fun initializeSingularityTracking(artistId: ArtistId, addedAt: Instant) {
@@ -201,6 +217,7 @@ class AppArtistRepositoryAdapter(
           ),
         )
     }
+    byId.remove(artistId.value)
   }
 
   override fun updateSingularityCurrentTrack(artistId: ArtistId, trackId: TrackId, addedAt: Instant) {
@@ -214,6 +231,7 @@ class AppArtistRepositoryAdapter(
           ),
         )
     }
+    byId.remove(artistId.value)
   }
 
   override fun advanceSingularityReviewedUntil(artistId: ArtistId, reviewedUntil: Instant) {
@@ -224,13 +242,17 @@ class AppArtistRepositoryAdapter(
           Updates.max(SINGULARITY_REVIEWED_UNTIL_FIELD, reviewedUntil.toJavaInstant()),
         )
     }
+    byId.remove(artistId.value)
   }
 
   override fun deleteAll() {
     mongoQueryMetrics.timed("app_artist.deleteAll") {
       appArtistDocumentRepository.deleteAll()
     }
+    byId.clear()
   }
+
+  fun invalidateCache() = byId.clear()
 
   private fun AppArtistDocument.toDomain() = AppArtist(
     id = ArtistId(id),
