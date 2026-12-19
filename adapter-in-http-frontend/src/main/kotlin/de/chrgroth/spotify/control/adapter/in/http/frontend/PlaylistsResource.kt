@@ -52,6 +52,7 @@ class PlaylistsResource(
     val active: Boolean get() = playlist.syncStatus == PlaylistSyncStatus.ACTIVE
     val lastSyncTime: Instant get() = playlist.lastSyncTime ?: playlist.lastSnapshotIdSyncTime
     val typeLabel: String? get() = playlist.type?.name?.lowercase()
+    val missingArtistCount: Int get() = numberOfMissingArtists ?: 0
     val tracksLabel: String get() = numberOfTracks?.toString() ?: "-"
     val artistsLabel: String get() = numberOfArtists?.toString() ?: "-"
   }
