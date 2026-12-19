@@ -30,6 +30,21 @@ interface AppMessages {
 
   // layout / navbar
   @Message
+  fun layoutTabHomeLabel(): String
+
+  @Message
+  fun layoutTabStatsLabel(): String
+
+  @Message
+  fun layoutTabPlaylistsLabel(): String
+
+  @Message
+  fun layoutTabArtistsLabel(): String
+
+  @Message
+  fun layoutTabMoreLabel(): String
+
+  @Message
   fun layoutLogoAlt(): String
 
   @Message

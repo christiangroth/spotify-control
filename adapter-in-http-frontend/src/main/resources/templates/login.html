@@ -1,14 +1,16 @@
 {#include layout.html}
-    {#leftNavLinks}
-    <button type="button" id="language-toggle" class="nav-link text-white me-3 bg-transparent border-0 p-0 fw-bold" data-testid="language-toggle-button" title="{msg:layoutLanguageToggleLabel()}" aria-label="{msg:layoutLanguageToggleLabel()}">
-        <span class="language-toggle-label-en" aria-hidden="true">EN</span>
-        <span class="language-toggle-label-xx" aria-hidden="true">_</span>
-    </button>
-    <span class="me-auto"></span>
-    {/leftNavLinks}
-    {#appVersion}<span class="app-version me-auto">{appBuildVersion}</span>{/appVersion}
-    {#navLinks}{/navLinks}
-    {#pageNav}{/pageNav}
+    {#appHeader}
+    <header class="app-header">
+        <div class="app-header-row">
+            <h1 class="app-header-title">{msg:commonAppName()} <span class="app-version small text-secondary fw-normal">{appBuildVersion}</span></h1>
+            <button type="button" id="language-toggle" class="app-status-pill fw-bold" data-testid="language-toggle-button" title="{msg:layoutLanguageToggleLabel()}" aria-label="{msg:layoutLanguageToggleLabel()}">
+                <span class="language-toggle-label-en" aria-hidden="true">EN</span>
+                <span class="language-toggle-label-xx" aria-hidden="true">_</span>
+            </button>
+        </div>
+    </header>
+    {/appHeader}
+    {#tabBar}{/tabBar}
     {#navbarSse}{/navbarSse}
     {#content}
     <div class="login-shell login-hero d-flex justify-content-center align-items-center">
