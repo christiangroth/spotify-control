@@ -143,20 +143,20 @@ class ConfigPageTests {
 
 
   @Test
-  fun `config page contains health link in navbar`() {
+  fun `config page contains health link on the more page`() {
     given()
       .`when`()
-      .get("/config")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="health-link""""))
   }
 
   @Test
-  fun `config page contains config link in navbar`() {
+  fun `config page contains config link on the more page`() {
     given()
       .`when`()
-      .get("/config")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="config-link""""))

@@ -50,16 +50,15 @@ class DashboardPageTests {
       .then()
       .statusCode(200)
       .contentType(containsString("text/html"))
-      .body(containsString("""data-testid="logout-link""""))
       .body(containsString("""data-testid="welcome-message""""))
       .body(containsString("Hej "))
   }
 
   @Test
-  fun `dashboard page displays github link in dropdown`() {
+  fun `dashboard page displays github link on more page`() {
     given()
       .`when`()
-      .get("/dashboard")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="github-link""""))
@@ -68,10 +67,10 @@ class DashboardPageTests {
   }
 
   @Test
-  fun `dashboard page displays spotify api link in dropdown`() {
+  fun `dashboard page displays spotify api link on more page`() {
     given()
       .`when`()
-      .get("/dashboard")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="spotify-api-link""""))
@@ -80,23 +79,18 @@ class DashboardPageTests {
   }
 
   @Test
-  fun `dashboard page displays navigation tiles section`() {
+  fun `dashboard page displays to-do cards and weekly KPIs`() {
     given()
       .`when`()
       .get("/dashboard")
       .then()
       .statusCode(200)
-      .body(containsString("""data-testid="nav-tiles""""))
-      .body(containsString("""data-testid="nav-tile-stats""""))
-      .body(containsString("""data-testid="nav-tile-playlists""""))
-      .body(containsString("""data-testid="nav-tile-checks""""))
-      .body(containsString("""data-testid="nav-tile-catalog""""))
-      .body(containsString("""data-testid="nav-tile-playback""""))
-      .body(containsString("/stats"))
-      .body(containsString("/playlists/settings"))
-      .body(containsString("/playlists/checks"))
-      .body(containsString("/catalog"))
-      .body(containsString("/playback"))
+      .body(containsString("""data-testid="todo-cards""""))
+      .body(containsString("""data-testid="todo-checks""""))
+      .body(containsString("""data-testid="todo-challengers""""))
+      .body(containsString("""data-testid="todo-follow-suggestions""""))
+      .body(containsString("""data-testid="todo-undecided-artists""""))
+      .body(containsString("""data-testid="week-kpis""""))
   }
 
   @Test
@@ -106,7 +100,6 @@ class DashboardPageTests {
       .get("/dashboard")
       .then()
       .statusCode(200)
-      .body(containsString("""id="stats-section""""))
       .body(containsString("""data-testid="histogram""""))
       .body(containsString("/stats?date="))
   }
@@ -154,42 +147,6 @@ class DashboardPageTests {
       .statusCode(200)
       .contentType(containsString("text/html"))
       .body(containsString("Recently Played"))
-  }
-
-  @Test
-  fun `dashboard page displays listening stats section`() {
-    given()
-      .`when`()
-      .get("/dashboard")
-      .then()
-      .statusCode(200)
-      .body(containsString("Listening Stats"))
-      .body(containsString("""id="snippet-listening-stats""""))
-  }
-
-  @Test
-  fun `dashboard snippet endpoint for listening stats is available`() {
-    given()
-      .`when`()
-      .get("/dashboard/snippets/listening-stats")
-      .then()
-      .statusCode(200)
-      .contentType(containsString("text/html"))
-      .body(containsString("Listening Stats"))
-      .body(containsString("""data-testid="listened-minutes""""))
-      .body(containsString("Top Tracks"))
-      .body(containsString("Top Artists"))
-  }
-
-  @Test
-  fun `dashboard sse handler refreshes listening stats on playback data update`() {
-    given()
-      .`when`()
-      .get("/dashboard")
-      .then()
-      .statusCode(200)
-      .body(containsString("snippet-listening-stats"))
-      .body(containsString("/dashboard/snippets/listening-stats"))
   }
 
   @Test

@@ -12,14 +12,13 @@ import org.junit.jupiter.api.Test
 class CatalogPageTests {
 
   @Test
-  fun `catalog page is available and displays wipe catalog button`() {
+  fun `catalog page is available and displays catalog KPIs`() {
     given()
       .`when`()
       .get("/catalog")
       .then()
       .statusCode(200)
-      .body(containsString("Wipe Catalog"))
-      .body(containsString("wipe-catalog-btn"))
+      .body(containsString("""data-testid="catalog-kpis""""))
   }
 
   @Test

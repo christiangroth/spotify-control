@@ -75,20 +75,20 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains health link in navbar`() {
+  fun `health page contains health link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="health-link""""))
   }
 
   @Test
-  fun `health page contains grafana overview link in navbar`() {
+  fun `health page contains grafana overview link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="grafana-overview-link""""))
@@ -96,10 +96,10 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains grafana logs link in navbar`() {
+  fun `health page contains grafana logs link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="grafana-logs-link""""))
@@ -107,10 +107,10 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains grafana technical overview link in navbar`() {
+  fun `health page contains grafana technical overview link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="grafana-technical-overview-link""""))
@@ -118,10 +118,10 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains grafana domain overview link in navbar`() {
+  fun `health page contains grafana domain overview link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="grafana-domain-overview-link""""))
@@ -129,10 +129,10 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains mongodb atlas link in navbar`() {
+  fun `health page contains mongodb atlas link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="mongodb-atlas-link""""))
@@ -394,10 +394,10 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains config link in navbar`() {
+  fun `health page contains config link on the more page`() {
     given()
       .`when`()
-      .get("/health")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="config-link""""))

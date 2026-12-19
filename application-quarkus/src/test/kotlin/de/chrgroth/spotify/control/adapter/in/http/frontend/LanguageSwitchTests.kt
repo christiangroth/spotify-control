@@ -64,10 +64,10 @@ class LanguageSwitchTests {
 class LanguageSwitchAuthenticatedTests {
 
   @Test
-  fun `language toggle button is present and enabled on the dashboard`() {
+  fun `language toggle button is present and enabled on the more page`() {
     given()
       .`when`()
-      .get("/dashboard")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("""data-testid="language-toggle-button""""))
