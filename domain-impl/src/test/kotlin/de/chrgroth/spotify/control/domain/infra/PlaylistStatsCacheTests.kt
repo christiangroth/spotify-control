@@ -17,7 +17,8 @@ class PlaylistStatsCacheTests {
 
   private val playlistRepository: PlaylistRepositoryPort = mockk()
   private val playlistCheckPort: PlaylistCheckPort = mockk()
-  private val cache = PlaylistStatsCache(playlistRepository, playlistCheckPort)
+  private val statsInvalidator = StatsInvalidator()
+  private val cache = PlaylistStatsCache(playlistRepository, playlistCheckPort, statsInvalidator)
 
   private val now = Clock.System.now()
 
@@ -80,5 +81,22 @@ class PlaylistStatsCacheTests {
     repeat(5) { cache.current() }
 
     verify(exactly = 1) { playlistRepository.findAll() }
+  }
+
+  @Test
+  fun `refreshIfDirty queries on the initial tick but not again until marked dirty`() {
+    every { playlistRepository.findAll() } returns emptyList()
+    every { playlistCheckPort.pendingAlbumUpgradeCount() } returns 0
+
+    cache.refreshIfDirty()
+    cache.refreshIfDirty()
+
+    verify(exactly = 1) { playlistRepository.findAll() }
+
+    statsInvalidator.markPlaylistDirty()
+    cache.refreshIfDirty()
+    cache.refreshIfDirty()
+
+    verify(exactly = 2) { playlistRepository.findAll() }
   }
 }

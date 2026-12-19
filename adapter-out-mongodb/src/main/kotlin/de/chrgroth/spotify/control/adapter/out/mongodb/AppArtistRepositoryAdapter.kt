@@ -62,7 +62,7 @@ class AppArtistRepositoryAdapter(
 
   override fun countAll(): Long =
     mongoQueryMetrics.timed("app_artist.countAll") {
-      appArtistDocumentRepository.count()
+      appArtistDocumentRepository.mongoCollection().estimatedDocumentCount()
     }
 
   override fun countByStatuses(statuses: Set<ArtistSyncStatus>): Long =

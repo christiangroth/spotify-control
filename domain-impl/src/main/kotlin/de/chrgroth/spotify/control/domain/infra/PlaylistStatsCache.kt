@@ -21,6 +21,7 @@ import mu.KLogging
 class PlaylistStatsCache(
   private val playlistRepository: PlaylistRepositoryPort,
   private val playlistCheckPort: PlaylistCheckPort,
+  private val statsInvalidator: StatsInvalidator,
 ) : PlaylistStatsPort {
 
   @Volatile
@@ -28,7 +29,16 @@ class PlaylistStatsCache(
 
   override fun current(): PlaylistStats = cachedStats
 
+  // cheap tick: only queries MongoDB when a playlist write marked the stats dirty (or on the initial refresh)
   @Scheduled(every = "15s", delayed = "4s")
+  fun refreshIfDirty() {
+    if (statsInvalidator.consumePlaylistDirty()) refresh()
+  }
+
+  // safety net for writes that did not mark the stats dirty
+  @Scheduled(every = "10m", delayed = "10m")
+  fun refreshSafetyNet() = refresh()
+
   fun refresh() {
     try {
       val playlists = playlistRepository.findAll()
@@ -41,6 +51,7 @@ class PlaylistStatsCache(
         pendingAlbumUpgradeCount = playlistCheckPort.pendingAlbumUpgradeCount(),
       )
     } catch (e: Exception) {
+      statsInvalidator.markPlaylistDirty()
       logger.warn(e) { "Failed to refresh playlist stats cache, keeping previous values" }
     }
   }

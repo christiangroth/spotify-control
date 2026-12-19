@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.playlist
 
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.playlist.check.PlaylistCheckRunner
 import de.chrgroth.spotify.control.domain.error.PlaylistFixError
@@ -74,6 +75,7 @@ class PlaylistCheckServiceTests {
     playlistCheckDashboardRepository,
     meterRegistry,
     managedExecutor,
+    StatsInvalidator(),
   )
 
   private val userId = UserId("user-1")

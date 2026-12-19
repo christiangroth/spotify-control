@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.playlist
 
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.left
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.error.PlaylistSyncError
@@ -84,6 +85,7 @@ class PlaylistServiceTests {
     meterRegistry,
     syncNotification,
     playlistSettingsViewRepository,
+    StatsInvalidator(),
   )
 
   private val userId = UserId("user-1")

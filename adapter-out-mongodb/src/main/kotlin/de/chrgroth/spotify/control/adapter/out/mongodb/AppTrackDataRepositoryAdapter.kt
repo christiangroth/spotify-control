@@ -58,7 +58,7 @@ class AppTrackRepositoryAdapter(
 
   override fun countAll(): Long =
     mongoQueryMetrics.timed("app_track.countAll") {
-      appTrackDocumentRepository.count()
+      appTrackDocumentRepository.mongoCollection().estimatedDocumentCount()
     }
 
   override fun findByTrackIds(trackIds: Set<TrackId>): List<AppTrack> {

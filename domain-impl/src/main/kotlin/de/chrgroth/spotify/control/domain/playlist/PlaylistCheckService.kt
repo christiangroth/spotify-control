@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.error.DomainError
 import de.chrgroth.spotify.control.domain.error.PlaylistFixError
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import de.chrgroth.spotify.control.domain.playlist.check.PlaylistCheckRunner
 import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckDashboard
@@ -44,6 +45,7 @@ class PlaylistCheckService(
   private val playlistCheckDashboardRepository: PlaylistCheckDashboardRepositoryPort,
   private val meterRegistry: MeterRegistry,
   private val managedExecutor: ManagedExecutor,
+  private val statsInvalidator: StatsInvalidator,
 ) : PlaylistCheckPort {
 
   @Volatile
@@ -108,6 +110,7 @@ class PlaylistCheckService(
   override fun rebuildCheckDashboard() {
     val summary = buildCheckDashboardSummary()
     playlistCheckDashboardRepository.save(summary)
+    statsInvalidator.markPlaylistDirty()
     cachedPendingAlbumUpgradeCount = summary.checks.count { !it.succeeded && it.checkId.endsWith(":$ALBUM_UPGRADE_CHECK_ID") }
   }
 

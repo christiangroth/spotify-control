@@ -60,7 +60,7 @@ class AppAlbumRepositoryAdapter(
 
   override fun countAll(): Long =
     mongoQueryMetrics.timed("app_album.countAll") {
-      appAlbumDocumentRepository.count()
+      appAlbumDocumentRepository.mongoCollection().estimatedDocumentCount()
     }
 
   override fun findByAlbumIds(albumIds: Set<AlbumId>): List<AppAlbum> {
