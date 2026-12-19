@@ -82,7 +82,11 @@ class PlaylistChecksResource(
 
   data class FixRequest(val violationIds: Set<String> = emptySet())
 
-  data class PlaylistCheckGroup(val checkName: String, val checkType: String, val rows: List<PlaylistCheckRow>)
+  data class PlaylistCheckGroup(val checkName: String, val checkType: String, val rows: List<PlaylistCheckRow>) {
+    val hasProblems: Boolean get() = rows.any { it.check.violations.isNotEmpty() }
+    val problemPlaylistCount: Int get() = rows.count { it.check.violations.isNotEmpty() }
+    val violationCount: Int get() = rows.sumOf { it.check.violations.size }
+  }
 
   data class PlaylistCheckRow(val check: AppPlaylistCheck, val playlistName: String, val hasfix: Boolean) {
     val checkDateFormatted: String get() = check.lastCheck
@@ -91,6 +95,7 @@ class PlaylistChecksResource(
       .format(DATE_TIME_FORMATTER)
     val checkType: String get() = check.checkId.substringAfterLast(":")
     val playlistIdValue: String get() = check.playlistId.value
+    val hasViolations: Boolean get() = check.violations.isNotEmpty()
 
     companion object {
       private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.GERMAN)

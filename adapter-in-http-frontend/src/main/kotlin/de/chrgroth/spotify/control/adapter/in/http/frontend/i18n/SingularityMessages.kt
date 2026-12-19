@@ -96,4 +96,7 @@ interface SingularityMessages {
 
   @Message("Update failed ({errorCode})")
   fun singularityArtistsErrorUpdateFailed(errorCode: String): String
+
+  @Message
+  fun challengersNewLabel(): String
 }

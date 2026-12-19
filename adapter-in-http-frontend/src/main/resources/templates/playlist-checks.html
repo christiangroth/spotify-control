@@ -1,184 +1,183 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {playlists:checksTitle()}{/title}
+    {#pageTitle}{playlists:settingsTitle()}{/pageTitle}
+    {#pageSegments}{#playlist-segments active='checks' /}{/pageSegments}
+    {#scripts}<script src="/settings-utils.js"></script>{/scripts}
     {#content}
-    <div class="app-page-container py-4 px-3 px-md-4">
-
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1 class="fs-4 fw-semibold mb-0">{playlists:checksTitle()}</h1>
-            <button type="button" id="trigger-checks-btn" class="btn btn-sm btn-outline-secondary p-1 lh-1"
-                aria-label="{playlists:checksTriggerAllLabel()}" title="{playlists:checksTriggerAllLabel()}" data-testid="trigger-checks-btn">
-                <i class="bi bi-arrow-clockwise" style="font-size:16px;"></i>
-            </button>
-        </div>
-        <div id="status-banner" class="alert d-none mb-3" role="alert"></div>
+    <div class="app-page-container py-3 px-3" id="checks-root" data-testid="checks-root">
+        <div id="status-banner" class="alert d-none shadow" role="alert" style="position:fixed;left:14px;right:14px;bottom:calc(var(--app-tab-height) + env(safe-area-inset-bottom) + 8px);z-index:1070;"></div>
 
         {#if groups.empty}
         <p class="text-secondary">{playlists:checksEmptyState()}</p>
         {#else}
-        {#for group in groups}
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="fs-5 fw-semibold mb-0" style="color:#ccc;">{group.checkName}</h2>
-            <button type="button" class="btn btn-sm btn-outline-secondary p-1 lh-1"
-                aria-label="{playlists:checksTriggerGroupLabel(group.checkName)}" title="{playlists:checksTriggerGroupLabel(group.checkName)}"
-                onclick="postWithButton(this, '/playlist-checks/{group.checkType}/trigger', '{playlists:checksTriggerGroupSuccess()}', '{playlists:checksTriggerErrorPrefix()}')">
-                <i class="bi bi-arrow-clockwise" style="font-size:16px;"></i>
-            </button>
+        <div class="d-flex justify-content-between align-items-center mb-2 small text-secondary">
+            <span id="checks-summary"></span>
+            <button type="button" id="checks-show-all-btn" class="btn btn-link p-0 small" style="color:var(--spotify-green);text-decoration:none;" data-testid="checks-show-all-btn"
+                data-label-all="{playlists:checksShowAll()}" data-label-problems="{playlists:checksShowProblemsOnly()}"></button>
         </div>
-        <div class="table-responsive mb-5">
-            <table class="table table-dark table-hover align-middle">
-                <thead>
-                    <tr class="app-section-label" style="font-size:.8rem;">
-                        <th>{playlists:checksTablePlaylistHeader()}</th>
-                        <th>{playlists:checksTableCheckedHeader()}</th>
-                        <th>{playlists:checksTableViolationsHeader()}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {#for row in group.rows}
-                    <tr>
-                        <td style="color:#fff;font-size:.9rem;">
-                            {#status-icon condition=row.check.violations.empty size=16/}
-                            {row.playlistName}
-                        </td>
-                        <td style="color:#888;font-size:.82rem;">{row.checkDateFormatted}</td>
-                        <td style="color:#888;font-size:.82rem;">
-                            {#if row.check.violations.empty}
-                            {playlists:checksNoViolationsPlaceholder()}
-                            {#else}
-                            <button type="button" class="btn btn-link p-0" style="color:#ccc;text-decoration:underline;"
-                                data-bs-toggle="modal" data-bs-target="#violations-modal-{row.playlistIdValue}-{row.checkType}"
-                                aria-label="{playlists:checksShowViolationsAriaLabel(group.checkName, row.playlistName)}">
-                                {row.check.violations.size}
-                            </button>
-                            {/if}
-                        </td>
-                    </tr>
-                    {/for}
-                </tbody>
-            </table>
-        </div>
+        <p id="checks-all-ok" class="text-secondary d-none" style="color:var(--spotify-green) !important;">{playlists:checksAllOk()}</p>
 
-        {#for row in group.rows}
-        {#if !row.check.violations.empty}
-        <div class="modal fade" id="violations-modal-{row.playlistIdValue}-{row.checkType}" tabindex="-1"
-            aria-labelledby="violations-modal-label-{row.playlistIdValue}-{row.checkType}" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content bg-dark border-secondary">
-                    <div class="modal-header border-secondary">
-                        <h5 class="modal-title" id="violations-modal-label-{row.playlistIdValue}-{row.checkType}" style="color:var(--color-text-primary);">
-                            {row.playlistName} – {group.checkName}
-                        </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{playlists:checksCloseButton()}"></button>
-                    </div>
-                    <div class="modal-body">
-                        {#if row.hasfix}
-                        <div class="d-flex gap-2 mb-3">
-                            <button type="button" class="btn btn-sm btn-outline-secondary violations-select-all">{playlists:checksSelectAllButton()}</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary violations-select-none">{playlists:checksSelectNoneButton()}</button>
-                        </div>
-                        <ul class="list-unstyled mb-0">
-                            {#for violation in row.check.violations}
-                            <li class="d-flex align-items-center gap-2 mb-2">
-                                <button type="button" class="btn btn-link p-0 border-0 violation-toggle" data-violation-id="{violation.id}" data-selected="true"
-                                    aria-label="{playlists:checksToggleFixAriaLabel(violation.message)}">
-                                    <i class="bi bi-check-circle-fill" style="font-size:18px;color:#1db954;"></i>
-                                </button>
-                                <span style="color:var(--color-text-primary);font-size:.9rem;">{violation.message}</span>
-                            </li>
-                            {/for}
-                        </ul>
-                        {#else}
-                        <ul class="list-unstyled mb-0">
-                            {#for violation in row.check.violations}
-                            <li class="mb-1" style="color:var(--color-text-primary);font-size:.9rem;">{violation.message}</li>
-                            {/for}
-                        </ul>
-                        {/if}
-                    </div>
-                    <div class="modal-footer border-secondary">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{playlists:checksCloseButton()}</button>
-                        {#if row.hasfix}
-                        <button type="button" class="btn btn-spotify btn-sm violations-fix-btn"
+        {#for group in groups}
+        <div class="app-collapse mb-2 {#if group.hasProblems}open checks-problem{#else}checks-ok{/if}" data-testid="check-group-{group.checkType}"
+             style="background-color:var(--color-bg-card);border:1px solid var(--color-border);border-radius:12px;overflow:hidden;">
+            <div class="d-flex align-items-center">
+                <button type="button" class="app-row app-collapse-toggle flex-grow-1 bg-transparent border-0 text-start fw-semibold" aria-expanded="{group.hasProblems}">
+                    {#if group.hasProblems}<span class="app-badge red">{group.problemPlaylistCount}</span>{#else}<span class="app-badge green">✓</span>{/if}
+                    <span class="app-row-main app-row-title">{group.checkName}</span>
+                    <i class="bi bi-chevron-right text-secondary app-chev"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary p-1 lh-1 me-2"
+                    aria-label="{playlists:checksTriggerGroupLabel(group.checkName)}" title="{playlists:checksTriggerGroupLabel(group.checkName)}"
+                    onclick="postWithButton(this, '/playlist-checks/{group.checkType}/trigger', '{playlists:checksTriggerGroupSuccess()}', '{playlists:checksTriggerErrorPrefix()}')">
+                    <i class="bi bi-arrow-clockwise" style="font-size:16px;"></i>
+                </button>
+            </div>
+            <div class="app-collapse-body">
+                {#for row in group.rows}
+                <div class="app-collapse border-top {#if row.hasViolations}checks-problem{#else}checks-ok{/if}" style="border-color:var(--color-border) !important;"
+                     data-testid="check-playlist-{row.playlistIdValue}">
+                    <div class="d-flex align-items-center ps-3">
+                        {#if row.hasViolations && row.hasfix}
+                        <input type="checkbox" class="app-chk pl-chk" aria-label="{playlists:checksSelectAllButton()}: {row.playlistName}"
                             data-playlist-id="{row.playlistIdValue}" data-check-type="{row.checkType}">
-                            {playlists:checksFixButton()}
-                        </button>
                         {/if}
+                        <button type="button" class="app-row app-collapse-toggle flex-grow-1 bg-transparent border-0 text-start" aria-expanded="false"
+                            aria-label="{playlists:checksShowViolationsAriaLabel(group.checkName, row.playlistName)}">
+                            <div class="app-row-main">
+                                <div class="app-row-title">{row.playlistName}</div>
+                                <div class="app-row-sub">
+                                    {#if row.hasViolations}{playlists:checksViolationCount(row.check.violations.size.formatted)}{#else}{playlists:checksNoViolationsPlaceholder()}{/if} · {row.checkDateFormatted}
+                                </div>
+                            </div>
+                            {#if row.hasViolations}<i class="bi bi-chevron-right text-secondary app-chev"></i>{/if}
+                        </button>
                     </div>
+                    {#if row.hasViolations}
+                    <div class="app-collapse-body">
+                        {#for violation in row.check.violations}
+                        <label class="d-flex align-items-center gap-2 py-2 pe-3 mb-0" style="padding-left:2.75rem;background-color:var(--color-bg-nested);border-top:1px solid #262626;font-size:.85rem;">
+                            {#if row.hasfix}
+                            <input type="checkbox" class="app-chk vio-chk" data-violation-id="{violation.id}"
+                                data-playlist-id="{row.playlistIdValue}" data-check-type="{row.checkType}" aria-label="{playlists:checksToggleFixAriaLabel(violation.message)}">
+                            {/if}
+                            <span class="flex-grow-1" style="min-width:0;word-break:break-word;">{violation.message}</span>
+                        </label>
+                        {/for}
+                    </div>
+                    {/if}
                 </div>
+                {/for}
             </div>
         </div>
-        {/if}
-        {/for}
         {/for}
         {/if}
+
+        <div class="mt-4 text-center">
+            <button type="button" id="trigger-checks-btn" class="btn btn-sm btn-outline-secondary" data-testid="trigger-checks-btn">
+                <i class="bi bi-arrow-clockwise"></i> {playlists:checksTriggerAllLabel()}
+            </button>
+        </div>
     </div>
-    <script src="/settings-utils.js"></script>
+
+    <div class="app-action-bar" id="checks-action-bar" data-testid="checks-action-bar">
+        <span id="checks-selected-count" data-template='{playlists:checksSelectedCount("@N@")}'></span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="checks-cancel-btn">{playlists:checksCancelSelection()}</button>
+        <button type="button" class="btn btn-spotify btn-sm" id="checks-apply-btn" data-testid="checks-apply-btn">{playlists:checksApplyFix()}</button>
+    </div>
+
+    <style>
+        .app-chk { width: 22px; height: 22px; accent-color: #1db954; flex: none; margin: 0 4px 0 0; }
+        #checks-root:not(.show-ok) .checks-ok { display: none; }
+    </style>
     <script>
-        document.getElementById('trigger-checks-btn').addEventListener('click', function() {
-            postWithButton(this, '/playlist-checks/trigger', '{playlists:checksTriggerAllSuccess()}', '{playlists:checksTriggerErrorPrefix()}');
-        });
-
-        function setViolationToggleState(el, selected) {
-            el.setAttribute('data-selected', selected ? 'true' : 'false');
-            el.innerHTML = selected
-                ? '<i class="bi bi-check-circle-fill" style="font-size:18px;color:#1db954;"></i>'
-                : '<i class="bi bi-x-circle-fill" style="font-size:18px;color:#dc3545;"></i>';
-        }
-
-        document.querySelectorAll('.violation-toggle').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                setViolationToggleState(this, this.getAttribute('data-selected') !== 'true');
+        (function() {
+            const root = document.getElementById('checks-root');
+            document.getElementById('trigger-checks-btn').addEventListener('click', function() {
+                postWithButton(this, '/playlist-checks/trigger', '{playlists:checksTriggerAllSuccess()}', '{playlists:checksTriggerErrorPrefix()}');
             });
-        });
 
-        document.querySelectorAll('.violations-select-all').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                this.closest('.modal').querySelectorAll('.violation-toggle').forEach(function(el) { setViolationToggleState(el, true); });
+            document.querySelectorAll('.app-collapse-toggle').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const wrap = this.closest('.app-collapse');
+                    const open = wrap.classList.toggle('open');
+                    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
             });
-        });
 
-        document.querySelectorAll('.violations-select-none').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                this.closest('.modal').querySelectorAll('.violation-toggle').forEach(function(el) { setViolationToggleState(el, false); });
+            const showAllBtn = document.getElementById('checks-show-all-btn');
+            if (showAllBtn) {
+                const problemGroups = document.querySelectorAll('#checks-root > .app-collapse.checks-problem').length;
+                const summaryTemplate = '{playlists:checksSummary("@N@")}';
+                document.getElementById('checks-summary').textContent = summaryTemplate.replace('@N@', document.querySelectorAll('#checks-root .app-collapse .app-collapse.checks-problem').length);
+                function applyShowAll() {
+                    const showOk = root.classList.contains('show-ok');
+                    showAllBtn.textContent = showOk ? showAllBtn.dataset.labelProblems : showAllBtn.dataset.labelAll;
+                    document.getElementById('checks-all-ok').classList.toggle('d-none', showOk || problemGroups > 0);
+                }
+                showAllBtn.addEventListener('click', function() { root.classList.toggle('show-ok'); applyShowAll(); });
+                applyShowAll();
+            }
+
+            const bar = document.getElementById('checks-action-bar');
+            const countEl = document.getElementById('checks-selected-count');
+            function updateBar() {
+                const n = document.querySelectorAll('.vio-chk:checked').length;
+                bar.classList.toggle('show', n > 0);
+                countEl.textContent = countEl.dataset.template.replace('@N@', n);
+                document.querySelectorAll('.pl-chk').forEach(function(pl) {
+                    const boxes = pl.closest('.app-collapse').querySelectorAll('.vio-chk');
+                    const checked = pl.closest('.app-collapse').querySelectorAll('.vio-chk:checked').length;
+                    pl.checked = boxes.length > 0 && checked === boxes.length;
+                    pl.indeterminate = checked > 0 && checked < boxes.length;
+                });
+            }
+            document.querySelectorAll('.pl-chk').forEach(function(pl) {
+                pl.addEventListener('change', function() {
+                    pl.closest('.app-collapse').querySelectorAll('.vio-chk').forEach(function(v) { v.checked = pl.checked; });
+                    updateBar();
+                });
             });
-        });
+            document.querySelectorAll('.vio-chk').forEach(function(v) { v.addEventListener('change', updateBar); });
+            document.getElementById('checks-cancel-btn').addEventListener('click', function() {
+                document.querySelectorAll('.vio-chk, .pl-chk').forEach(function(c) { c.checked = false; });
+                updateBar();
+            });
 
-        document.querySelectorAll('.violations-fix-btn').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                const modal = this.closest('.modal');
-                const playlistId = this.getAttribute('data-playlist-id');
-                const checkType = this.getAttribute('data-check-type');
-                const violationIds = Array.from(modal.querySelectorAll('.violation-toggle[data-selected="true"]'))
-                    .map(function(el) { return el.getAttribute('data-violation-id'); });
+            document.getElementById('checks-apply-btn').addEventListener('click', function() {
                 const button = this;
+                const byTarget = {};
+                document.querySelectorAll('.vio-chk:checked').forEach(function(v) {
+                    const key = v.dataset.playlistId + '|' + v.dataset.checkType;
+                    (byTarget[key] = byTarget[key] || { playlistId: v.dataset.playlistId, checkType: v.dataset.checkType, ids: [] }).ids.push(v.dataset.violationId);
+                });
                 button.disabled = true;
-                fetch('/playlist-checks/' + encodeURIComponent(playlistId) + '/fix/' + encodeURIComponent(checkType), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ violationIds: violationIds }),
-                })
-                .then(function(response) {
-                    return response.json().then(function(data) { return { ok: response.ok, data: data }; });
-                })
-                .then(function(result) {
-                    if (result.ok) {
-                        bootstrap.Modal.getOrCreateInstance(modal).hide();
+                Promise.all(Object.keys(byTarget).map(function(key) {
+                    const t = byTarget[key];
+                    return fetch('/playlist-checks/' + encodeURIComponent(t.playlistId) + '/fix/' + encodeURIComponent(t.checkType), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ violationIds: t.ids }),
+                    }).then(function(response) {
+                        return response.json().then(function(data) { return { ok: response.ok, data: data }; });
+                    });
+                }))
+                .then(function(results) {
+                    const failed = results.filter(function(r) { return !r.ok; })[0];
+                    if (!failed) {
                         showBanner('{playlists:checksFixSuccess()}', 'success');
                         setTimeout(function() { location.reload(); }, 1000);
                     } else {
                         var unknownError = (typeof SPCTL_I18N !== 'undefined' && SPCTL_I18N.unknownError) || 'Unknown error';
-                        showBanner('{playlists:checksFixErrorPrefix()}: ' + (result.data.error || unknownError), 'danger');
+                        showBanner('{playlists:checksFixErrorPrefix()}: ' + (failed.data.error || unknownError), 'danger');
                     }
                 })
                 .catch(function(err) {
                     var requestFailed = (typeof SPCTL_I18N !== 'undefined' && SPCTL_I18N.requestFailed) || 'Request failed';
                     showBanner(requestFailed + ': ' + err.message, 'danger');
                 })
-                .finally(function() {
-                    button.disabled = false;
-                });
+                .finally(function() { button.disabled = false; });
             });
-        });
+        })();
     </script>
     {/content}
 {/include}

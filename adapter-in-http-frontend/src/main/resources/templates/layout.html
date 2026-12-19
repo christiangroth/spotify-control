@@ -230,6 +230,10 @@
         .app-row .app-row-main { flex: 1; min-width: 0; }
         .app-row .app-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .app-row .app-row-sub { font-size: .8rem; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .app-collapse:not(.open) > .app-collapse-body { display: none; }
+        .app-collapse .app-chev { transition: transform .2s; }
+        .app-collapse.open > .app-collapse-toggle .app-chev, .app-collapse.open > * > .app-collapse-toggle .app-chev { transform: rotate(90deg); }
+        .app-collapse-toggle { color: var(--color-text-primary); }
         .app-h2 {
             font-size: .8rem;
             text-transform: uppercase;

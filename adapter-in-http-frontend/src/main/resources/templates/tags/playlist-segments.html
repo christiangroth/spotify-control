@@ -1,0 +1,7 @@
+{#let checkCount=openCheckCount challengerCount=openChallengerCount}
+<div class="app-seg" data-testid="playlist-segments">
+    <a href="/playlists/settings" class="{#if active == 'overview'}on{/if}" data-testid="segment-overview">{playlists:segOverview()}</a>
+    <a href="/playlists/checks" class="{#if active == 'checks'}on{/if}" data-testid="segment-checks">{playlists:segChecks()}{#if checkCount > 0} <span class="app-badge red" data-testid="segment-checks-badge">{checkCount}</span>{/if}</a>
+    <a href="/playlists/challengers" class="{#if active == 'challengers'}on{/if}" data-testid="segment-challengers">{playlists:segChallengers()}{#if challengerCount > 0} <span class="app-badge" data-testid="segment-challengers-badge">{challengerCount}</span>{/if}</a>
+</div>
+{/let}

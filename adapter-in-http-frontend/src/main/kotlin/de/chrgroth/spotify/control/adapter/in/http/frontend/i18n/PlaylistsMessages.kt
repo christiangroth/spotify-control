@@ -171,4 +171,56 @@ interface PlaylistsMessages {
 
   @Message
   fun checksFixErrorPrefix(): String
+
+  // segmented control / mobile layout
+  @Message
+  fun segOverview(): String
+
+  @Message
+  fun segChecks(): String
+
+  @Message
+  fun segChallengers(): String
+
+  @Message
+  fun settingsRowSummary(tracks: String, artists: String): String
+
+  @Message
+  fun settingsLastSyncLabel(time: String): String
+
+  @Message
+  fun settingsCounts(active: String, inactive: String): String
+
+  @Message
+  fun settingsFilterActiveOnly(): String
+
+  @Message
+  fun settingsFilterShowAll(): String
+
+  @Message
+  fun settingsSyncEnabledLabel(): String
+
+  @Message
+  fun checksSummary(problems: String): String
+
+  @Message
+  fun checksShowAll(): String
+
+  @Message
+  fun checksShowProblemsOnly(): String
+
+  @Message
+  fun checksAllOk(): String
+
+  @Message
+  fun checksViolationCount(count: String): String
+
+  @Message
+  fun checksSelectedCount(count: String): String
+
+  @Message
+  fun checksApplyFix(): String
+
+  @Message
+  fun checksCancelSelection(): String
 }
