@@ -21,9 +21,22 @@ class FollowSuggestionsViewRepositoryTests {
   @Inject
   lateinit var followSuggestionsViewDocumentRepository: FollowSuggestionsViewDocumentRepository
 
+  @Inject
+  lateinit var followSuggestionsViewRepositoryAdapter: FollowSuggestionsViewRepositoryAdapter
+
   @BeforeEach
   fun cleanUp() {
     followSuggestionsViewDocumentRepository.deleteAll()
+    followSuggestionsViewRepositoryAdapter.invalidateCache()
+  }
+
+  @Test
+  fun `find serves the saved view from memory after a direct document delete`() {
+    val view = buildView()
+    followSuggestionsViewRepository.save(view)
+    followSuggestionsViewDocumentRepository.deleteAll()
+
+    assertThat(followSuggestionsViewRepository.find()).isEqualTo(view)
   }
 
   private fun buildView() = FollowSuggestionsView(

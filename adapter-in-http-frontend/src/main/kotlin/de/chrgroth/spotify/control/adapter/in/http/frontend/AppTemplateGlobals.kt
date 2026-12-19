@@ -30,9 +30,11 @@ class AppTemplateGlobals(
     builder.addTemplateInstanceInitializer { instance ->
       instance.data("appBuildVersion", version)
       instance.data("grafanaCloudStackUrl", grafanaCloudStackUrl)
-      instance.data("undecidedArtistCount", catalogBrowser.getCatalogStats().undecidedArtistCount)
-      val followSuggestionsView = followSuggestions.getFollowSuggestionsView()
-      instance.data("followSuggestionCount", followSuggestionsView.followCandidates.size + followSuggestionsView.unfollowCandidates.size)
+      // Qute also runs this initializer for every message bundle template ({msg:...} with parameters), i.e. once per
+      // table row on list pages. Computed data is only evaluated when a template actually references the key (the
+      // layout navbar), so message templates never trigger these lookups.
+      instance.computedData("undecidedArtistCount") { catalogBrowser.getCatalogStats().undecidedArtistCount }
+      instance.computedData("followSuggestionCount") { followSuggestions.getFollowSuggestionsView().let { it.followCandidates.size + it.unfollowCandidates.size } }
       val language = currentLanguage()
       instance.setLocale(language.locale)
       instance.data("currentLanguage", language.code)
