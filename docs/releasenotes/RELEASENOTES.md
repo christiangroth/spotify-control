@@ -1,3 +1,12 @@
+# 0.134.6 (2026.12.19)
+
+## Bugfixes / Chore
+* Faster pages and less database load through in-memory caching.
+
+
+
+---
+
 # 0.134.5 (2026.12.19)
 
 ## Bugfixes / Chore
