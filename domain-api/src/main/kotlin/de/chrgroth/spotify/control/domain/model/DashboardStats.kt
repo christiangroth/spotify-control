@@ -2,7 +2,6 @@ package de.chrgroth.spotify.control.domain.model
 
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
 import de.chrgroth.spotify.control.domain.model.playback.DayCount
-import de.chrgroth.spotify.control.domain.model.playback.ListeningStats
 import de.chrgroth.spotify.control.domain.model.playback.RecentlyPlayedItem
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckStats
 
@@ -14,7 +13,6 @@ data class DashboardStats(
   val playbackEventsLast30Days: Long,
   val playbackEventsPerDay: List<DayCount>,
   val recentlyPlayedTracks: List<RecentlyPlayedItem>,
-  val listeningStats: ListeningStats,
   val catalogStats: CatalogStats,
 ) {
 
@@ -27,12 +25,6 @@ data class DashboardStats(
       playbackEventsLast30Days = 0L,
       playbackEventsPerDay = emptyList(),
       recentlyPlayedTracks = emptyList(),
-      listeningStats = ListeningStats(
-        listenedMinutesLast30Days = 0L,
-        topTracksLast30Days = emptyList(),
-        topArtistsLast30Days = emptyList(),
-        topAlbumsLast30Days = emptyList(),
-      ),
       catalogStats = CatalogStats(artistCount = 0L, albumCount = 0L, trackCount = 0L),
     )
   }

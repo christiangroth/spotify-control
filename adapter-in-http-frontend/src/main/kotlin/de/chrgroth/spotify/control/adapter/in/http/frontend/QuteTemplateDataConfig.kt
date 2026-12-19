@@ -22,11 +22,9 @@ import de.chrgroth.spotify.control.domain.model.infra.OutboxViewerPartition
 import de.chrgroth.spotify.control.domain.model.infra.OutgoingRequestStats
 import de.chrgroth.spotify.control.domain.model.infra.PredicateStats
 import de.chrgroth.spotify.control.domain.model.playback.DayCount
-import de.chrgroth.spotify.control.domain.model.playback.ListeningStats
 import de.chrgroth.spotify.control.domain.model.playback.PlaybackEventEntry
 import de.chrgroth.spotify.control.domain.model.playback.PlaybackEventViewerResult
 import de.chrgroth.spotify.control.domain.model.playback.RecentlyPlayedItem
-import de.chrgroth.spotify.control.domain.model.playback.TopEntry
 import de.chrgroth.spotify.control.domain.model.playback.aggregation.PlaybackAggregation
 import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckStats
@@ -68,8 +66,6 @@ import kotlinx.datetime.LocalDate
 @TemplateData(target = DashboardStats::class)
 @TemplateData(target = DayCount::class)
 @TemplateData(target = RecentlyPlayedItem::class)
-@TemplateData(target = ListeningStats::class)
-@TemplateData(target = TopEntry::class)
 @TemplateData(target = CatalogStats::class)
 @TemplateData(target = PlaylistCheckStats::class)
 @TemplateData(target = RuntimeConfig::class)

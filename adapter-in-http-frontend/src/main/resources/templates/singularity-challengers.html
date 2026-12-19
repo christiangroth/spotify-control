@@ -1,7 +1,7 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {singularity:challengersTitle()}{/title}
     {#pageTitle}{playlists:settingsTitle()}{/pageTitle}
-    {#pageSegments}{#playlist-segments active='challengers' /}{/pageSegments}
+    {#pageSegments}{#playlist-segments active='challengers' _unisolated /}{/pageSegments}
     {#scripts}<script src="/settings-utils.js"></script>{/scripts}
     {#content}
     <div class="app-page-container py-3 px-3">

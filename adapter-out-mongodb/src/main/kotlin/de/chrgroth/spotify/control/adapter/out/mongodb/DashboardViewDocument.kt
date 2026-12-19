@@ -16,7 +16,6 @@ class DashboardViewDocument {
   var playbackEventsLast30Days: Long = 0L
   lateinit var playbackEventsPerDay: List<DayCountDocument>
   lateinit var recentlyPlayedTracks: List<RecentlyPlayedItemDocument>
-  lateinit var listeningStats: ListeningStatsDocument
   lateinit var catalogStats: CatalogStatsDocument
 }
 
@@ -44,22 +43,6 @@ class RecentlyPlayedItemDocument {
   var albumName: String? = null
   var imageLink: String? = null
   var durationSeconds: Long? = null
-}
-
-class ListeningStatsDocument {
-  var listenedMinutesLast30Days: Long = 0L
-  lateinit var topTracksLast30Days: List<TopEntryDocument>
-  lateinit var topArtistsLast30Days: List<TopEntryDocument>
-  lateinit var topAlbumsLast30Days: List<TopEntryDocument>
-}
-
-class TopEntryDocument {
-  lateinit var name: String
-  var totalMinutes: Long = 0L
-  var imageLink: String? = null
-  var artistName: String? = null
-  var albumName: String? = null
-  var trackDurationMs: Long? = null
 }
 
 class CatalogStatsDocument {

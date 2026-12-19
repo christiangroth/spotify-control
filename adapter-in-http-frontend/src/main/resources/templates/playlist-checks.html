@@ -1,7 +1,7 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {playlists:checksTitle()}{/title}
     {#pageTitle}{playlists:settingsTitle()}{/pageTitle}
-    {#pageSegments}{#playlist-segments active='checks' /}{/pageSegments}
+    {#pageSegments}{#playlist-segments active='checks' _unisolated /}{/pageSegments}
     {#scripts}<script src="/settings-utils.js"></script>{/scripts}
     {#content}
     <div class="app-page-container py-3 px-3" id="checks-root" data-testid="checks-root">

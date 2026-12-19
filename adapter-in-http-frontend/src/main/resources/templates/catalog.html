@@ -1,7 +1,7 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {catalog:catalogTitle()}{/title}
     {#pageTitle}{following:segArtistsTitle()}{/pageTitle}
-    {#pageSegments}{#artist-segments active='catalog' /}{/pageSegments}
+    {#pageSegments}{#artist-segments active='catalog' _unisolated /}{/pageSegments}
     {#scripts}<script src="/settings-utils.js"></script>{/scripts}
     {#content}
     <div class="app-page-container py-4 px-3 px-md-4">

@@ -10,7 +10,6 @@ interface DashboardPort {
   fun getPlaybackStats(): DashboardStats
   fun getPlaylistMetadata(): DashboardStats
   fun getRecentlyPlayed(): DashboardStats
-  fun getListeningStats(): DashboardStats
   fun getPlaylistCheckStats(): DashboardStats
   fun getCatalogStats(): DashboardStats
   fun rebuildDashboardView()

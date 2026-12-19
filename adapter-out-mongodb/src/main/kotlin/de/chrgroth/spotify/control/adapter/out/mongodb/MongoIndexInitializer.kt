@@ -102,10 +102,8 @@ class MongoIndexInitializer(
       Document(AppTrackRepositoryAdapter.ALBUM_ID_FIELD, 1),
       IndexOptions().name("app_track_albumId_1"),
     )
-    appTrackDocumentRepository.mongoCollection().createIndex(
-      Document(AppTrackRepositoryAdapter.ID_FIELD, 1).append(AppTrackRepositoryAdapter.ALBUM_ID_FIELD, 1),
-      IndexOptions().name("app_track_id_1_albumId_1"),
-    )
+    // Covered index of the removed findAlbumIdsByTrackIds query is no longer needed; drop it from existing deployments.
+    runCatching { appTrackDocumentRepository.mongoCollection().dropIndex("app_track_id_1_albumId_1") }
   }
 
   private fun ensurePlaylistCollectionIndexes() {

@@ -139,9 +139,7 @@ class SettingsPageTests {
       .get("/playlists/settings")
       .then()
       .statusCode(200)
-      .body(containsString("1 <button"))
-      .body(containsString("badge rounded-pill text-bg-secondary"))
-      .body(containsString(">1</span></button>"))
+      .body(containsString("data-playlist-name=\"Playlist For Artists Cell Value Test\""))
   }
 
   @Test
@@ -224,7 +222,7 @@ class SettingsPageTests {
       .then()
       .statusCode(200)
       .body(containsString("Playlist For Known Artist Test"))
-      .body(not(containsString("badge rounded-pill text-bg-secondary")))
+      .body(not(containsString("data-playlist-name=")))
   }
 
   @Test

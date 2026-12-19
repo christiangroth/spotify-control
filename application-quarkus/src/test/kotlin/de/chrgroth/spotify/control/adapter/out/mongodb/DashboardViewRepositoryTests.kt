@@ -6,9 +6,7 @@ import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.model.playback.DayCount
-import de.chrgroth.spotify.control.domain.model.playback.ListeningStats
 import de.chrgroth.spotify.control.domain.model.playback.RecentlyPlayedItem
-import de.chrgroth.spotify.control.domain.model.playback.TopEntry
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckStats
 import de.chrgroth.spotify.control.domain.port.out.readmodel.DashboardViewRepositoryPort
 import io.quarkus.test.junit.QuarkusTest
@@ -59,12 +57,6 @@ class DashboardViewRepositoryTests {
         imageLink = "https://example.com/image.png",
         durationSeconds = 210L,
       ),
-    ),
-    listeningStats = ListeningStats(
-      listenedMinutesLast30Days = 60L,
-      topTracksLast30Days = listOf(TopEntry(name = "Track One", totalMinutes = 10L, artistName = "Artist One")),
-      topArtistsLast30Days = listOf(TopEntry(name = "Artist One", totalMinutes = 20L)),
-      topAlbumsLast30Days = listOf(TopEntry(name = "Album One", totalMinutes = 15L, artistName = "Artist One")),
     ),
     catalogStats = CatalogStats(artistCount = 8L, albumCount = 6L, trackCount = 40L, undecidedArtistCount = 2L, shallowArtistCount = 1L),
   )

@@ -168,7 +168,7 @@ class PlaybackAggregationRepositoryTests {
   }
 
   @Test
-  fun `findDailySummaryByPeriodRange maps event count, playback seconds, track and artist entries`() {
+  fun `findDailySummaryByPeriodRange maps event count and playback seconds`() {
     aggregationRepository.save(aggregation(AggregationPeriodType.DAY, LocalDate(2024, 1, 10), eventCount = 5L))
 
     val result = aggregationRepository.findDailySummaryByPeriodRange(LocalDate(2024, 1, 1), LocalDate(2024, 1, 31))
@@ -177,8 +177,6 @@ class PlaybackAggregationRepositoryTests {
     val summary = result.single()
     assertThat(summary.eventCount).isEqualTo(5L)
     assertThat(summary.totalPlaybackSeconds).isEqualTo(5L * SECONDS_PER_EVENT)
-    assertThat(summary.trackEntries).extracting("id").containsExactly("track-1")
-    assertThat(summary.artistEntries).extracting("id").containsExactly("artist-1")
   }
 
   @Test

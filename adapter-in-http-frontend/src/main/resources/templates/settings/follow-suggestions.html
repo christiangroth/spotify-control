@@ -1,7 +1,7 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {followsuggestions:title()}{/title}
     {#pageTitle}{following:segArtistsTitle()}{/pageTitle}
-    {#pageSegments}{#artist-segments active='suggestions' /}{/pageSegments}
+    {#pageSegments}{#artist-segments active='suggestions' _unisolated /}{/pageSegments}
     {#content}
     <div class="app-page-container py-4 px-3 px-md-4">
 

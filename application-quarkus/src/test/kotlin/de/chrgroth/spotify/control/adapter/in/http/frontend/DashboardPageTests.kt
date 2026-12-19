@@ -146,7 +146,6 @@ class DashboardPageTests {
       .then()
       .statusCode(200)
       .contentType(containsString("text/html"))
-      .body(containsString("Recently Played"))
   }
 
   @Test
