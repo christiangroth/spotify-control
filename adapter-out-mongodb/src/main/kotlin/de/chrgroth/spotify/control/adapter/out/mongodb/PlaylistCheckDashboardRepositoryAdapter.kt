@@ -16,12 +16,18 @@ class PlaylistCheckDashboardRepositoryAdapter(
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : PlaylistCheckDashboardRepositoryPort {
 
+  // read on page renders, written only through save below
+  private val cache = SingletonCache<PlaylistCheckDashboardSummary>()
+
   override fun save(summary: PlaylistCheckDashboardSummary) {
     mongoQueryMetrics.saveSingleton(playlistCheckDashboardDocumentRepository, "app_playlist_check_dashboard", summary.toDocument())
+    cache.put(summary)
   }
 
   override fun find(): PlaylistCheckDashboardSummary? =
-    mongoQueryMetrics.findSingleton(playlistCheckDashboardDocumentRepository, "app_playlist_check_dashboard")?.toDomain()
+    cache.get { mongoQueryMetrics.findSingleton(playlistCheckDashboardDocumentRepository, "app_playlist_check_dashboard")?.toDomain() }
+
+  fun invalidateCache() = cache.invalidate()
 
   private fun PlaylistCheckDashboardDocument.toDomain() = PlaylistCheckDashboardSummary(
     displayName = displayName,

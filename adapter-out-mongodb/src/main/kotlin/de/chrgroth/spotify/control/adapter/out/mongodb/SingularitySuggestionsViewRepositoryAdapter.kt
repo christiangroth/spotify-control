@@ -16,12 +16,18 @@ class SingularitySuggestionsViewRepositoryAdapter(
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : SingularitySuggestionsViewRepositoryPort {
 
+  // read on page renders, written only through save below
+  private val cache = SingletonCache<SingularitySuggestionsView>()
+
   override fun save(view: SingularitySuggestionsView) {
     mongoQueryMetrics.saveSingleton(singularitySuggestionsViewDocumentRepository, "app_singularity_suggestions_view", view.toDocument())
+    cache.put(view)
   }
 
   override fun find(): SingularitySuggestionsView? =
-    mongoQueryMetrics.findSingleton(singularitySuggestionsViewDocumentRepository, "app_singularity_suggestions_view")?.toDomain()
+    cache.get { mongoQueryMetrics.findSingleton(singularitySuggestionsViewDocumentRepository, "app_singularity_suggestions_view")?.toDomain() }
+
+  fun invalidateCache() = cache.invalidate()
 
   private fun SingularitySuggestionsViewDocument.toDomain() = SingularitySuggestionsView(
     includeCandidates = includeCandidates.map { candidate ->

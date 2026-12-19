@@ -23,12 +23,18 @@ class DashboardViewRepositoryAdapter(
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : DashboardViewRepositoryPort {
 
+  // read on page renders, written only through save below
+  private val cache = SingletonCache<DashboardStats>()
+
   override fun save(stats: DashboardStats) {
     mongoQueryMetrics.saveSingleton(dashboardViewDocumentRepository, "app_dashboard_view", stats.toDocument())
+    cache.put(stats)
   }
 
   override fun find(): DashboardStats? =
-    mongoQueryMetrics.findSingleton(dashboardViewDocumentRepository, "app_dashboard_view")?.toDomain()
+    cache.get { mongoQueryMetrics.findSingleton(dashboardViewDocumentRepository, "app_dashboard_view")?.toDomain() }
+
+  fun invalidateCache() = cache.invalidate()
 
   private fun DashboardViewDocument.toDomain() = DashboardStats(
     syncedPlaylists = syncedPlaylists,

@@ -18,12 +18,18 @@ class PlaylistSettingsViewRepositoryAdapter(
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : PlaylistSettingsViewRepositoryPort {
 
+  // read on page renders, written only through save below
+  private val cache = SingletonCache<PlaylistSettingsView>()
+
   override fun save(view: PlaylistSettingsView) {
     mongoQueryMetrics.saveSingleton(playlistSettingsViewDocumentRepository, "app_playlist_settings_view", view.toDocument())
+    cache.put(view)
   }
 
   override fun find(): PlaylistSettingsView? =
-    mongoQueryMetrics.findSingleton(playlistSettingsViewDocumentRepository, "app_playlist_settings_view")?.toDomain()
+    cache.get { mongoQueryMetrics.findSingleton(playlistSettingsViewDocumentRepository, "app_playlist_settings_view")?.toDomain() }
+
+  fun invalidateCache() = cache.invalidate()
 
   private fun PlaylistSettingsViewDocument.toDomain() = PlaylistSettingsView(
     entries = entries.map { entry ->
