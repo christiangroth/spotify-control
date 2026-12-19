@@ -6,6 +6,7 @@ import arrow.core.left
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.error.ArtistSettingsError
 import de.chrgroth.spotify.control.domain.error.DomainError
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumSyncResult
 import de.chrgroth.spotify.control.domain.model.catalog.AppArtist
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
@@ -52,6 +53,7 @@ class CatalogService(
   private val syncController: SyncController,
   private val playbackAggregation: PlaybackAggregationPort,
   private val syncTraceRepository: SyncTraceRepositoryPort,
+  private val statsInvalidator: StatsInvalidator,
 ) : CatalogPort {
 
   // --- Artist Settings ---
@@ -80,6 +82,7 @@ class CatalogService(
     toPromote.forEach { artist ->
       logger.info { "Updated sync status for artist '${artist.artistName}' (${artist.id.value}) to ${ArtistSyncStatus.SYNC}" }
       appArtistRepository.setSyncStatus(artist.id, ArtistSyncStatus.SYNC)
+      statsInvalidator.markCatalogDirty()
       outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(artist.id.value))
     }
     playbackAggregation.rebuildAllAggregations()
@@ -93,6 +96,7 @@ class CatalogService(
     toPromote.forEach { artist ->
       logger.info { "Updated sync status for artist '${artist.artistName}' (${artist.id.value}) to ${ArtistSyncStatus.SYNC_ASSUMPTION}" }
       appArtistRepository.setSyncStatus(artist.id, ArtistSyncStatus.SYNC_ASSUMPTION)
+      statsInvalidator.markCatalogDirty()
       outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(artist.id.value))
     }
     playbackAggregation.rebuildAllAggregations()
@@ -116,6 +120,7 @@ class CatalogService(
       .flatMap { detail ->
         if (detail != null) {
           appArtistRepository.upsertAll(listOf(detail.copy(syncStatus = discoveryStatus, singularityReviewPending = true)))
+          statsInvalidator.markCatalogDirty()
           if (discoveryStatus == ArtistSyncStatus.SYNC) {
             logger.info { "Newly discovered artist '${detail.artistName}' ($artistId) found on synced playlist, set to ${ArtistSyncStatus.SYNC}" }
             outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(artistId))
@@ -160,9 +165,12 @@ class CatalogService(
   override fun wipeCatalog(): Either<DomainError, Unit> {
     logger.info { "Wiping all catalog data" }
     appArtistRepository.deleteAll()
+    statsInvalidator.markCatalogDirty()
     appAlbumRepository.deleteAll()
     appTrackRepository.deleteAll()
+    statsInvalidator.markCatalogDirty()
     playlistRepository.setAllSyncInactive()
+    statsInvalidator.markPlaylistDirty()
     playlistCheckRepository.deleteAll()
     logger.info { "Catalog wipe complete" }
     return Unit.right()
@@ -196,11 +204,14 @@ class CatalogService(
         val newlyFollowedIds = knownIds - previouslyFollowedIds
         val now = Clock.System.now()
         newlyFollowedIds.forEach { appArtistRepository.setFollowed(it, followed = true, followedSince = now) }
+        statsInvalidator.markCatalogDirty()
 
         val unfollowedIds = previouslyFollowedIds - currentIds
         unfollowedIds.forEach { appArtistRepository.setFollowed(it, followed = false, followedSince = null) }
 
         appArtistRepository.touchFollowedSync(currentIds, now)
+
+        statsInvalidator.markCatalogDirty()
 
         outboxPort.enqueue(DomainOutboxEvent.RebuildFollowSuggestions())
         logger.info { "Synced followed artists: ${newlyFollowedIds.size} new follow(s), ${unfollowedIds.size} unfollow(s)" }
@@ -235,8 +246,10 @@ class CatalogService(
         }
         if (albumResult.tracks.isNotEmpty()) {
           appTrackRepository.upsertAll(albumResult.tracks)
+          statsInvalidator.markCatalogDirty()
           if (knownAlbum == null) {
             appAlbumRepository.upsertAll(listOf(albumResult.album))
+            statsInvalidator.markCatalogDirty()
           }
           val expectedTracks = albumResult.album.totalTracks
           if (expectedTracks != null && albumResult.tracks.size < expectedTracks) {
@@ -268,6 +281,7 @@ class CatalogService(
       ?: return ArtistSettingsError.ARTIST_NOT_FOUND.left()
     logger.info { "Updated sync status for artist '${existing.artistName}' (${event.artistId}) to ${ArtistSyncStatus.SYNC}" }
     appArtistRepository.setSyncStatus(existing.id, ArtistSyncStatus.SYNC)
+    statsInvalidator.markCatalogDirty()
     outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(event.artistId))
     playbackAggregation.rebuildAllAggregations()
     outboxPort.enqueue(DomainOutboxEvent.RebuildPlaylistSettingsView())
@@ -279,8 +293,10 @@ class CatalogService(
       ?: return ArtistSettingsError.ARTIST_NOT_FOUND.left()
     logger.info { "Updated sync status for artist '${existing.artistName}' (${event.artistId}) to ${ArtistSyncStatus.SHALLOW}" }
     appArtistRepository.setSyncStatus(existing.id, ArtistSyncStatus.SHALLOW)
+    statsInvalidator.markCatalogDirty()
     appTrackRepository.deleteByArtistId(existing.id)
     appAlbumRepository.deleteByArtistId(existing.id)
+    statsInvalidator.markCatalogDirty()
     playbackAggregation.rebuildAllAggregations()
     outboxPort.enqueue(DomainOutboxEvent.RebuildPlaylistSettingsView())
     return Unit.right()
@@ -345,6 +361,7 @@ class CatalogService(
         val newAlbums = page.albums.filter { it.id.value !in existingAlbumIds }
         if (newAlbums.isNotEmpty()) {
           appAlbumRepository.upsertAll(newAlbums)
+          statsInvalidator.markCatalogDirty()
           val now = Clock.System.now()
           newAlbums.forEach { album ->
             syncTraceRepository.upsert(SyncTrace(SyncTraceEntityType.ALBUM, album.id.value, SyncCause.ArtistDiscography(artistId), now))

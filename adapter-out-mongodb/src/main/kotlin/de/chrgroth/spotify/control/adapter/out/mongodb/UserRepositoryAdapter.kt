@@ -16,9 +16,14 @@ class UserRepositoryAdapter(
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : UserRepositoryPort {
 
+  // single-user app: read on nearly every request and token refresh, written only through upsert below
+  private val cache = SingletonCache<User>()
+
   override fun get(): User? =
-    mongoQueryMetrics.timed("app_user.get") {
-      userDocumentRepository.listAll().firstOrNull()?.toDomain()
+    cache.get {
+      mongoQueryMetrics.timed("app_user.get") {
+        userDocumentRepository.listAll().firstOrNull()?.toDomain()
+      }
     }
 
   override fun upsert(user: User) {
@@ -37,7 +42,10 @@ class UserRepositoryAdapter(
         UpdateOptions().upsert(true),
       )
     }
+    cache.put(user)
   }
+
+  fun invalidateCache() = cache.invalidate()
 
   private fun UserDocument.toDomain() = User(
     spotifyUserId = UserId(spotifyUserId),

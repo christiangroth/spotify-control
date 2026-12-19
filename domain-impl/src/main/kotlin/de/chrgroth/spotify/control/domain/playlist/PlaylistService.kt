@@ -6,6 +6,7 @@ import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.error.DomainError
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import de.chrgroth.spotify.control.domain.error.PlaylistSyncError
 import de.chrgroth.spotify.control.domain.error.SpotifyRateLimitError
 import de.chrgroth.spotify.control.domain.model.catalog.AppArtist
@@ -66,6 +67,7 @@ class PlaylistService(
   private val meterRegistry: MeterRegistry,
   private val syncNotification: PlaylistSyncNotificationPort,
   private val playlistSettingsViewRepository: PlaylistSettingsViewRepositoryPort,
+  private val statsInvalidator: StatsInvalidator,
 ) : PlaylistPort {
 
   private val lastSyncJobSuccessTimestamp = AtomicLong()
@@ -180,6 +182,7 @@ class PlaylistService(
   private fun storeNewlyResolvedArtist(artist: AppArtist, fromPlaylist: Boolean) {
     val discoveryStatus = if (fromPlaylist) ArtistSyncStatus.SYNC else ArtistSyncStatus.SHALLOW_ASSUMPTION
     appArtistRepository.upsertAll(listOf(artist.copy(syncStatus = discoveryStatus, singularityReviewPending = true)))
+    statsInvalidator.markCatalogDirty()
     if (discoveryStatus == ArtistSyncStatus.SYNC) {
       logger.info { "Newly discovered artist '${artist.artistName}' (${artist.id.value}) found on synced playlist, set to ${ArtistSyncStatus.SYNC}" }
       outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(artist.id.value))
@@ -241,6 +244,7 @@ class PlaylistService(
       }
       consecutiveEmptyPlaylistFetches.set(0)
       playlistRepository.replaceAll(updatedPlaylists)
+      statsInvalidator.markPlaylistDirty()
       if (updatedPlaylists.size != existingById.size) {
         dashboardRefresh.notifyUserPlaylistMetadata()
       }
@@ -278,8 +282,10 @@ class PlaylistService(
       }
       if (isFirstPage) {
         playlistRepository.save(Playlist(playlistId, page.tracks))
+        statsInvalidator.markPlaylistDirty()
       } else {
         playlistRepository.appendTracks(playlistId, page.tracks)
+        statsInvalidator.markPlaylistDirty()
       }
 
       val catalogRequests = page.tracks.map {
@@ -299,6 +305,7 @@ class PlaylistService(
       } else {
         logger.info { "Completed all pages for playlist $playlistId" }
         playlistRepository.updateLastSyncTime(playlistId, Clock.System.now())
+        statsInvalidator.markPlaylistDirty()
         outboxPort.enqueue(DomainOutboxEvent.RunPlaylistChecks(playlistId))
         outboxPort.enqueue(DomainOutboxEvent.ReconcileSingularityTracking(playlistId))
         outboxPort.enqueue(DomainOutboxEvent.RebuildPlaylistSettingsView())
@@ -329,6 +336,7 @@ class PlaylistService(
     }
     logger.info { "Updated sync status for playlist '${playlist.name}' ($playlistId) to $syncStatus" }
     playlistRepository.replaceAll(updatedPlaylists)
+    statsInvalidator.markPlaylistDirty()
     dashboardRefresh.notifyUserPlaylistMetadata()
     outboxPort.enqueue(DomainOutboxEvent.RebuildPlaylistSettingsView())
     outboxPort.enqueue(DomainOutboxEvent.RebuildDashboardReadModel())
@@ -353,6 +361,7 @@ class PlaylistService(
     val playlistName = playlists.find { it.spotifyPlaylistId == playlistId }?.name ?: playlistId
     logger.info { "Updated type for playlist '$playlistName' ($playlistId) to $type" }
     playlistRepository.replaceAll(updatedPlaylists)
+    statsInvalidator.markPlaylistDirty()
     dashboardRefresh.notifyUserPlaylistMetadata()
     outboxPort.enqueue(DomainOutboxEvent.RebuildPlaylistSettingsView())
     return Unit.right()

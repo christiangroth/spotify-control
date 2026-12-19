@@ -13,6 +13,7 @@ import de.chrgroth.spotify.control.domain.model.catalog.AppAlbum
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import jakarta.enterprise.context.ApplicationScoped
+import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import kotlin.time.toKotlinInstant
 import org.bson.Document
@@ -23,6 +24,10 @@ class AppAlbumRepositoryAdapter(
   private val appAlbumDocumentRepository: AppAlbumDocumentRepository,
   private val mongoQueryMetrics: MongoQueryMetrics,
 ) : AppAlbumRepositoryPort {
+
+  // titles are looked up on nearly every page request; entries are dropped by every write that can change them and
+  // repopulated on the next read (single instance, all writes go through this adapter)
+  private val byId = ConcurrentHashMap<String, AppAlbum>()
 
   override fun upsertAll(items: List<AppAlbum>) {
     if (items.isEmpty()) return
@@ -51,6 +56,7 @@ class AppAlbumRepositoryAdapter(
       }
       collection.bulkWrite(requests, BulkWriteOptions().ordered(false))
     }
+    items.forEach { byId.remove(it.id.value) }
   }
 
   override fun findAll(): List<AppAlbum> =
@@ -60,17 +66,22 @@ class AppAlbumRepositoryAdapter(
 
   override fun countAll(): Long =
     mongoQueryMetrics.timed("app_album.countAll") {
-      appAlbumDocumentRepository.count()
+      appAlbumDocumentRepository.mongoCollection().estimatedDocumentCount()
     }
 
   override fun findByAlbumIds(albumIds: Set<AlbumId>): List<AppAlbum> {
     if (albumIds.isEmpty()) return emptyList()
-    return mongoQueryMetrics.timed("app_album.findByAlbumIds") {
+    val cached = albumIds.mapNotNull { byId[it.value] }
+    if (cached.size == albumIds.size) return cached
+    val missing = albumIds.filter { !byId.containsKey(it.value) }
+    val loaded = mongoQueryMetrics.timed("app_album.findByAlbumIds") {
       appAlbumDocumentRepository.mongoCollection()
-        .find(Filters.`in`(ID_FIELD, albumIds.map { it.value }))
+        .find(Filters.`in`(ID_FIELD, missing.map { it.value }))
         .toList()
         .map { it.toDomain() }
     }
+    loaded.forEach { byId[it.id.value] = it }
+    return cached + loaded
   }
 
   override fun searchByTitle(filter: String, limit: Int): List<AppAlbum> =
@@ -129,13 +140,17 @@ class AppAlbumRepositoryAdapter(
     mongoQueryMetrics.timed("app_album.deleteByArtistId") {
       appAlbumDocumentRepository.delete("artistId = ?1", artistId.value)
     }
+    byId.values.removeIf { it.artistId == artistId }
   }
 
   override fun deleteAll() {
     mongoQueryMetrics.timed("app_album.deleteAll") {
       appAlbumDocumentRepository.deleteAll()
     }
+    byId.clear()
   }
+
+  fun invalidateCache() = byId.clear()
 
   private fun AppAlbumDocument.toDomain() = AppAlbum(
     id = AlbumId(id),

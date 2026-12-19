@@ -24,9 +24,13 @@ class PlaylistSettingsViewRepositoryTests {
   @Inject
   lateinit var playlistSettingsViewDocumentRepository: PlaylistSettingsViewDocumentRepository
 
+  @Inject
+  lateinit var playlistSettingsViewRepositoryAdapter: PlaylistSettingsViewRepositoryAdapter
+
   @BeforeEach
   fun cleanUp() {
     playlistSettingsViewDocumentRepository.deleteAll()
+    playlistSettingsViewRepositoryAdapter.invalidateCache()
   }
 
   private fun buildView() = PlaylistSettingsView(

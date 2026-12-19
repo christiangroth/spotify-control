@@ -16,7 +16,8 @@ class CatalogStatsCacheTests {
   private val appArtistRepository: AppArtistRepositoryPort = mockk()
   private val appAlbumRepository: AppAlbumRepositoryPort = mockk()
   private val appTrackRepository: AppTrackRepositoryPort = mockk()
-  private val cache = CatalogStatsCache(appArtistRepository, appAlbumRepository, appTrackRepository)
+  private val statsInvalidator = StatsInvalidator()
+  private val cache = CatalogStatsCache(appArtistRepository, appAlbumRepository, appTrackRepository, statsInvalidator)
 
   private val assumptionStatuses = setOf(ArtistSyncStatus.SYNC_ASSUMPTION, ArtistSyncStatus.SHALLOW_ASSUMPTION)
   private val shallowStatuses = setOf(ArtistSyncStatus.SHALLOW)
@@ -70,5 +71,41 @@ class CatalogStatsCacheTests {
     repeat(5) { cache.current() }
 
     verify(exactly = 1) { appArtistRepository.countAll() }
+  }
+
+  private fun stubCounts() {
+    every { appArtistRepository.countAll() } returns 1L
+    every { appAlbumRepository.countAll() } returns 1L
+    every { appTrackRepository.countAll() } returns 1L
+    every { appArtistRepository.countByStatuses(any()) } returns 0L
+  }
+
+  @Test
+  fun `refreshIfDirty queries on the initial tick but not again until marked dirty`() {
+    stubCounts()
+
+    cache.refreshIfDirty()
+    cache.refreshIfDirty()
+    cache.refreshIfDirty()
+
+    verify(exactly = 1) { appArtistRepository.countAll() }
+
+    statsInvalidator.markCatalogDirty()
+    statsInvalidator.markCatalogDirty()
+    cache.refreshIfDirty()
+    cache.refreshIfDirty()
+
+    verify(exactly = 2) { appArtistRepository.countAll() }
+  }
+
+  @Test
+  fun `a failed refresh marks the cache dirty so the next tick retries`() {
+    every { appArtistRepository.countAll() } throws IllegalStateException("mongo unreachable")
+    cache.refreshIfDirty()
+
+    stubCounts()
+    cache.refreshIfDirty()
+
+    assertThat(cache.current().artistCount).isEqualTo(1L)
   }
 }

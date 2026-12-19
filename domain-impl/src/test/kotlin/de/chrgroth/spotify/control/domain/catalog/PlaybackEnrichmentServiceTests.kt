@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.catalog
 
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.model.user.AccessToken
 import de.chrgroth.spotify.control.domain.model.catalog.AppArtist
@@ -61,6 +62,7 @@ class PlaybackEnrichmentServiceTests {
     syncController,
     playbackAggregation,
     syncTraceRepository,
+    StatsInvalidator(),
   )
 
   private val userId = UserId("user-1")

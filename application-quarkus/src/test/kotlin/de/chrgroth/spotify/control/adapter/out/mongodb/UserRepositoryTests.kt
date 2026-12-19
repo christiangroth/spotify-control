@@ -22,9 +22,13 @@ class UserRepositoryTests {
   @Inject
   lateinit var userDocumentRepository: UserDocumentRepository
 
+  @Inject
+  lateinit var userRepositoryAdapter: UserRepositoryAdapter
+
   @BeforeEach
   fun cleanUp() {
     userDocumentRepository.deleteAll()
+    userRepositoryAdapter.invalidateCache()
   }
 
   @Test

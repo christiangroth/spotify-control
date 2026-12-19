@@ -22,9 +22,13 @@ class PlaylistCheckDashboardRepositoryTests {
   @Inject
   lateinit var playlistCheckDashboardDocumentRepository: PlaylistCheckDashboardDocumentRepository
 
+  @Inject
+  lateinit var playlistCheckDashboardRepositoryAdapter: PlaylistCheckDashboardRepositoryAdapter
+
   @BeforeEach
   fun cleanUp() {
     playlistCheckDashboardDocumentRepository.deleteAll()
+    playlistCheckDashboardRepositoryAdapter.invalidateCache()
   }
 
   private fun buildSummary(lastCheck: Instant) = PlaylistCheckDashboardSummary(

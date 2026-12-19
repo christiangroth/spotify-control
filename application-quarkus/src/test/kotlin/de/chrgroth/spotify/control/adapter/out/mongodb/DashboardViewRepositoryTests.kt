@@ -29,9 +29,13 @@ class DashboardViewRepositoryTests {
   @Inject
   lateinit var dashboardViewDocumentRepository: DashboardViewDocumentRepository
 
+  @Inject
+  lateinit var dashboardViewRepositoryAdapter: DashboardViewRepositoryAdapter
+
   @BeforeEach
   fun cleanUp() {
     dashboardViewDocumentRepository.deleteAll()
+    dashboardViewRepositoryAdapter.invalidateCache()
   }
 
   private fun buildStats() = DashboardStats(

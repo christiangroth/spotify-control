@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.catalog
 
+import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.left
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.error.SyncError
@@ -68,6 +69,7 @@ class CatalogServiceTests {
     playlistRepository, playlistCheckRepository,
     dashboardRefresh, syncController,
     playbackAggregation, syncTraceRepository,
+    StatsInvalidator(),
   )
 
   private val syncTimestamp = Instant.fromEpochSeconds(1)
