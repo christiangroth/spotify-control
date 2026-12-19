@@ -65,9 +65,6 @@ interface StatsMessages {
   @Message
   fun statsListenedLabel(): String
 
-  @Message("({count} Events)")
-  fun statsEventsCountSuffix(count: String): String
-
   @Message("Top Tracks ({current}/{total})")
   fun statsTopTracksLabel(current: String, total: String): String
 

@@ -4,21 +4,11 @@ import io.quarkus.qute.i18n.Message
 import io.quarkus.qute.i18n.MessageBundle
 
 /**
- * UI strings specific to the playback pages (`templates/playback.html`, `templates/playback-event-viewer.html`) and the
+ * UI strings specific to the playback pages (`templates/playback-event-viewer.html`, `templates/more.html`) and the
  * playback/artist settings endpoints they call. Shared/reusable app-shell strings live in [AppMessages] instead.
  */
 @MessageBundle("playback")
 interface PlaybackMessages {
-
-  @Message
-  fun playbackTitle(): String
-
-  // stats cards
-  @Message
-  fun playbackStatsEventsLast30DaysLabel(): String
-
-  @Message
-  fun playbackStatsTotalEventsLabel(): String
 
   // playback data rebuild
   @Message

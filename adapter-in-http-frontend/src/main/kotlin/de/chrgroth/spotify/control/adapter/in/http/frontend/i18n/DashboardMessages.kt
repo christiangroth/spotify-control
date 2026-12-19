@@ -34,24 +34,6 @@ interface DashboardMessages {
   fun dashboardRecentlyPlayedEmpty(): String
 
   // listening stats
-  @Message
-  fun dashboardListeningStatsTitle(): String
-
-  @Message
-  fun dashboardListenedLabel(): String
-
-  @Message
-  fun dashboardTopTracksTitle(): String
-
-  @Message
-  fun dashboardTopArtistsTitle(): String
-
-  @Message
-  fun dashboardTopAlbumsTitle(): String
-
-  @Message
-  fun dashboardStatsEmpty(): String
-
   // profile refresh feedback
   @Message
   fun dashboardProfileRefreshSuccess(): String

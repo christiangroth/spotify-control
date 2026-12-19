@@ -27,27 +27,6 @@ interface PlaylistsMessages {
   fun settingsEmptyState(): String
 
   @Message
-  fun settingsTableIndexHeader(): String
-
-  @Message
-  fun settingsTableSyncHeader(): String
-
-  @Message
-  fun settingsTableNameHeader(): String
-
-  @Message
-  fun settingsTableTracksHeader(): String
-
-  @Message
-  fun settingsTableArtistsHeader(): String
-
-  @Message
-  fun settingsTableLastSyncHeader(): String
-
-  @Message
-  fun settingsEmptyValuePlaceholder(): String
-
-  @Message
   fun settingsToggleSyncTooltip(): String
 
   @Message("Toggle sync status for {name}")
@@ -137,15 +116,6 @@ interface PlaylistsMessages {
   fun checksTriggerGroupSuccess(): String
 
   @Message
-  fun checksTablePlaylistHeader(): String
-
-  @Message
-  fun checksTableCheckedHeader(): String
-
-  @Message
-  fun checksTableViolationsHeader(): String
-
-  @Message
   fun checksNoViolationsPlaceholder(): String
 
   @Message("Show violations for {checkName} on {playlistName}")
@@ -154,17 +124,8 @@ interface PlaylistsMessages {
   @Message
   fun checksSelectAllButton(): String
 
-  @Message
-  fun checksSelectNoneButton(): String
-
   @Message("Toggle fix for {message}")
   fun checksToggleFixAriaLabel(message: String): String
-
-  @Message
-  fun checksCloseButton(): String
-
-  @Message
-  fun checksFixButton(): String
 
   @Message
   fun checksFixSuccess(): String

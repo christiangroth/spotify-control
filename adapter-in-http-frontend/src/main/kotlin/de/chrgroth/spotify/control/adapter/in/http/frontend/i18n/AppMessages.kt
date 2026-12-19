@@ -61,16 +61,10 @@ interface AppMessages {
   fun layoutTabMoreLabel(): String
 
   @Message
-  fun layoutLogoAlt(): String
-
-  @Message
   fun layoutOutboxStatusLabel(): String
 
   @Message
   fun layoutPlaybackStatusLabel(): String
-
-  @Message
-  fun layoutTechnicalMenuLabel(): String
 
   @Message
   fun layoutNavHealthLabel(): String
@@ -118,30 +112,6 @@ interface AppMessages {
   fun layoutNavSpotifyApiLabel(): String
 
   // page nav tiles
-  @Message
-  fun layoutNavTileDashboardLabel(): String
-
-  @Message
-  fun layoutNavTileStatsLabel(): String
-
-  @Message
-  fun layoutNavTilePlaylistsLabel(): String
-
-  @Message
-  fun layoutNavTileChecksLabel(): String
-
-  @Message
-  fun layoutNavTileChallengersLabel(): String
-
-  @Message
-  fun layoutNavTileFollowingLabel(): String
-
-  @Message
-  fun layoutNavTileCatalogLabel(): String
-
-  @Message
-  fun layoutNavTilePlaybackLabel(): String
-
   @Message("{count} artist(s) awaiting sync decision")
   fun layoutCatalogBadgeTooltip(count: String): String
 
