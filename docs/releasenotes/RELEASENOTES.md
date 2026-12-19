@@ -1,3 +1,12 @@
+# 0.134.7 (2026.12.19)
+
+## Bugfixes / Chore
+* The app now shows its icon when added to the iOS or Android home screen.
+
+
+
+---
+
 # 0.134.6 (2026.12.19)
 
 ## Bugfixes / Chore
