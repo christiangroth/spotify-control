@@ -1,11 +1,9 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {followsuggestions:title()}{/title}
+    {#pageTitle}{following:segArtistsTitle()}{/pageTitle}
+    {#pageSegments}{#artist-segments active='suggestions' /}{/pageSegments}
     {#content}
     <div class="app-page-container py-4 px-3 px-md-4">
-        <div class="d-flex align-items-center mb-4 gap-3">
-            <h1 class="fs-4 fw-semibold mb-0">{followsuggestions:title()}</h1>
-            <a href="/following" class="btn btn-outline-secondary btn-sm">{followsuggestions:backToFollowingButton()}</a>
-        </div>
 
         <div class="row g-3">
             <div class="col-12 col-lg-6">

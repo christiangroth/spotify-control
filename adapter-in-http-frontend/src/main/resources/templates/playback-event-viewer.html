@@ -1,11 +1,13 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {playback:playbackEventsTitle()}{/title}
+    {#pageTitle}{stats:statsTitle()}{/pageTitle}
+    {#pageSegments}{#stats-segments /}{/pageSegments}
     {#scripts}<script src="/settings-utils.js"></script>{/scripts}
     {#content}
     <div class="app-page-container py-4 px-3 px-md-4">
 
         <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-            <h1 class="fs-4 fw-semibold mb-0">{playback:playbackEventsTitle()}</h1>
+            
             <div class="d-flex align-items-center gap-2">
                 <a href="/playback/events?date={prevDate}"
                    class="btn btn-sm btn-outline-secondary">{playback:playbackEventsPrevButton()}</a>

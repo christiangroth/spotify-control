@@ -58,4 +58,35 @@ interface DashboardMessages {
 
   @Message
   fun dashboardProfileRefreshErrorPrefix(): String
+
+  // home / to-do overview
+  @Message
+  fun todoHeading(): String
+
+  @Message
+  fun todoChecks(): String
+
+  @Message
+  fun todoChallengers(): String
+
+  @Message
+  fun todoFollowSuggestions(): String
+
+  @Message
+  fun todoUndecidedArtists(): String
+
+  @Message
+  fun weekHeading(): String
+
+  @Message
+  fun kpiListened(): String
+
+  @Message
+  fun kpiTracks(): String
+
+  @Message
+  fun kpiArtists(): String
+
+  @Message
+  fun fullHistoryLink(): String
 }

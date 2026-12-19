@@ -116,4 +116,16 @@ interface StatsMessages {
 
   @Message
   fun statsWeekdaySunday(): String
+
+  @Message
+  fun statsEventsLabel(): String
+
+  @Message
+  fun statsArtistsKpiLabel(): String
+
+  @Message
+  fun statsHistoryLabel(): String
+
+  @Message
+  fun statsShowAll(): String
 }

@@ -1,0 +1,7 @@
+{#let fc=followSuggestionCount uc=undecidedArtistCount}
+<div class="app-seg" data-testid="artist-segments">
+    <a href="/following/suggestions" class="{#if active == 'suggestions'}on{/if}" data-testid="segment-suggestions">{following:segSuggestions()}{#if fc > 0} <span class="app-badge" data-testid="nav-tile-following-badge" title="{msg:layoutFollowingBadgeTooltip(fc.formatted)}">{fc.formatted}</span>{/if}</a>
+    <a href="/following" class="{#if active == 'following'}on{/if}" data-testid="segment-following">{following:segFollowing()}</a>
+    <a href="/catalog" class="{#if active == 'catalog'}on{/if}" data-testid="segment-catalog">{following:segCatalog()}{#if uc > 0} <span class="app-badge" data-testid="nav-tile-catalog-badge" title="{msg:layoutCatalogBadgeTooltip(uc.formatted)}">{uc.formatted}</span>{/if}</a>
+</div>
+{/let}

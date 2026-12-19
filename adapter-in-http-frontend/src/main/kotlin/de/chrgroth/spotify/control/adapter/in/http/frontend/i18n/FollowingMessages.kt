@@ -33,4 +33,16 @@ interface FollowingMessages {
 
   @Message
   fun artistImagePlaceholderAriaLabel(): String
+
+  @Message
+  fun segArtistsTitle(): String
+
+  @Message
+  fun segSuggestions(): String
+
+  @Message
+  fun segFollowing(): String
+
+  @Message
+  fun segCatalog(): String
 }

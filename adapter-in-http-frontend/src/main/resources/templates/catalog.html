@@ -1,82 +1,34 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {catalog:catalogTitle()}{/title}
+    {#pageTitle}{following:segArtistsTitle()}{/pageTitle}
+    {#pageSegments}{#artist-segments active='catalog' /}{/pageSegments}
     {#scripts}<script src="/settings-utils.js"></script>{/scripts}
     {#content}
     <div class="app-page-container py-4 px-3 px-md-4">
 
-        <h1 class="mb-4 fs-4 fw-semibold">{catalog:catalogTitle()}</h1>
-
-        <div class="row g-3 mb-4">
-            <div class="col-6 col-sm-4">
-                <div class="card app-card">
-                    <div class="card-body">
-                        <a href="/catalog/artists/settings" class="d-block text-decoration-none">
-                        <p class="card-subtitle mb-1 app-section-label">{catalog:catalogStatsArtistsLabel()}</p>
-                        <p class="card-text fs-3 fw-bold mb-0" style="color:var(--spotify-green);">{catalogStats.artistCount.formatted}</p>
-                        </a>
-                        {#if catalogStats.undecidedArtistCount > 0}
-                        <a href="/catalog/artists/settings" class="d-block text-decoration-none" style="color:#e0b870;font-size:.75rem;">{catalog:catalogStatsUndecidedLabel(catalogStats.undecidedArtistCount.formatted)}</a>
-                        {/if}
-                        {#if catalogStats.shallowArtistCount > 0}
-                        <a href="/catalog/artists/shallow" class="d-block text-decoration-none" style="color:#e07070;font-size:.75rem;">{catalog:catalogStatsShallowLabel(catalogStats.shallowArtistCount.formatted)}</a>
-                        {/if}
-                    </div>
-                </div>
-            </div>
-            <div class="col-6 col-sm-4">
-                <div class="card app-card">
-                    <div class="card-body">
-                        <p class="card-subtitle mb-1 app-section-label">{catalog:catalogStatsAlbumsLabel()}</p>
-                        <p class="card-text fs-3 fw-bold mb-0" style="color:var(--spotify-green);">{catalogStats.albumCount.formatted}</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-6 col-sm-4">
-                <div class="card app-card">
-                    <div class="card-body">
-                        <p class="card-subtitle mb-1 app-section-label">{catalog:catalogStatsTracksLabel()}</p>
-                        <p class="card-text fs-3 fw-bold mb-0" style="color:var(--spotify-green);">{catalogStats.trackCount.formatted}</p>
-                    </div>
-                </div>
-            </div>
+        <div class="app-kpis mb-3" data-testid="catalog-kpis">
+            <div class="app-kpi"><b style="color:var(--spotify-green);">{catalogStats.artistCount.formatted}</b><span>{catalog:catalogStatsArtistsLabel()}</span></div>
+            <div class="app-kpi"><b style="color:var(--spotify-green);">{catalogStats.albumCount.formatted}</b><span>{catalog:catalogStatsAlbumsLabel()}</span></div>
+            <div class="app-kpi"><b style="color:var(--spotify-green);">{catalogStats.trackCount.formatted}</b><span>{catalog:catalogStatsTracksLabel()}</span></div>
         </div>
+        {#if catalogStats.undecidedArtistCount > 0 || catalogStats.shallowArtistCount > 0}
+        <div class="app-list mb-3">
+            {#if catalogStats.undecidedArtistCount > 0}
+            <a href="/catalog/artists/settings" class="app-row" data-testid="catalog-undecided-link">
+                <div class="app-row-main"><div class="app-row-title" style="color:#e0b870;">{catalog:catalogStatsUndecidedLabel(catalogStats.undecidedArtistCount.formatted)}</div></div>
+                <i class="bi bi-chevron-right text-secondary"></i>
+            </a>
+            {/if}
+            {#if catalogStats.shallowArtistCount > 0}
+            <a href="/catalog/artists/shallow" class="app-row">
+                <div class="app-row-main"><div class="app-row-title" style="color:#e07070;">{catalog:catalogStatsShallowLabel(catalogStats.shallowArtistCount.formatted)}</div></div>
+                <i class="bi bi-chevron-right text-secondary"></i>
+            </a>
+            {/if}
+        </div>
+        {/if}
 
         <div id="status-banner" class="alert d-none mb-3" role="alert"></div>
-
-        <div class="row g-3 mb-4">
-            <div class="col-md-4">
-                <h2 class="fs-5 fw-semibold mb-2">{catalog:catalogResyncHeading()}</h2>
-                <p class="text-secondary small mb-3">{catalog:catalogResyncDescription()}</p>
-                <button id="resync-catalog-btn" class="btn btn-spotify btn-sm">{catalog:catalogResyncButton()}</button>
-            </div>
-            <div class="col-md-4">
-                <h2 class="fs-5 fw-semibold mb-2">{catalog:catalogWipeCatalogLabel()}</h2>
-                <p class="text-secondary small mb-3">{catalog:catalogWipeDescription()}</p>
-                <button id="wipe-catalog-btn" class="btn btn-danger btn-sm">{catalog:catalogWipeCatalogLabel()}</button>
-            </div>
-        </div>
-
-        <!-- Wipe Catalog Confirmation Modal -->
-        <div class="modal fade" id="wipe-catalog-modal" tabindex="-1" aria-labelledby="wipe-catalog-modal-label" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content bg-dark border-secondary">
-                    <div class="modal-header border-secondary">
-                        <h5 class="modal-title" id="wipe-catalog-modal-label" style="color:var(--color-text-primary);">{catalog:catalogWipeModalTitle()}</h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{catalog:catalogWipeModalCloseAriaLabel()}"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p style="color:var(--color-text-muted);font-size:.9rem;">{catalog:catalogWipeModalBodyBeforeWord()} <strong style="color:var(--color-text-primary);">{catalog:catalogWipeConfirmWord()}</strong> {catalog:catalogWipeModalBodyAfterWord()}</p>
-                        <input type="text" id="wipe-confirm-input" class="form-control"
-                               style="background-color:#111;border-color:var(--color-border-muted);color:var(--color-text-primary);"
-                               placeholder="{catalog:catalogWipeConfirmPlaceholder()}" autocomplete="off">
-                    </div>
-                    <div class="modal-footer border-secondary">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{catalog:catalogWipeModalCancelButton()}</button>
-                        <button type="button" id="wipe-confirm-btn" class="btn btn-danger btn-sm">{catalog:catalogWipeCatalogLabel()}</button>
-                    </div>
-                </div>
-            </div>
-        </div>
 
         <hr class="my-4" style="border-color:var(--color-border);">
 
@@ -244,39 +196,6 @@
     </div>
 
     <script>
-        document.getElementById('resync-catalog-btn').addEventListener('click', function() {
-            postWithButton(this, '/settings/playback/resync-catalog', '{catalog:catalogResyncSuccessMessage()}', '{catalog:catalogResyncErrorPrefix()}');
-        });
-
-        (function() {
-            const wipeModalEl = document.getElementById('wipe-catalog-modal');
-            const wipeModal = bootstrap.Modal.getOrCreateInstance(wipeModalEl);
-
-            document.getElementById('wipe-catalog-btn').addEventListener('click', function() {
-                document.getElementById('wipe-confirm-input').value = '';
-                document.getElementById('wipe-confirm-input').style.borderColor = '';
-                wipeModal.show();
-            });
-
-            wipeModalEl.addEventListener('shown.bs.modal', function() {
-                document.getElementById('wipe-confirm-input').focus();
-            });
-
-            document.getElementById('wipe-confirm-input').addEventListener('input', function() {
-                this.style.borderColor = '';
-            });
-
-            document.getElementById('wipe-confirm-btn').addEventListener('click', function() {
-                const input = document.getElementById('wipe-confirm-input').value.trim().toLowerCase();
-                if (input !== '{catalog:catalogWipeConfirmWord()}') {
-                    document.getElementById('wipe-confirm-input').style.borderColor = 'var(--color-danger)';
-                    return;
-                }
-                wipeModal.hide();
-                postWithButton(document.getElementById('wipe-catalog-btn'), '/catalog/wipe', '{catalog:catalogWipeSuccessMessage()}', '{catalog:catalogWipeErrorPrefix()}');
-            });
-        })();
-
         (function() {
             let filterTimeout = null;
             document.getElementById('catalog-filter').addEventListener('input', function() {

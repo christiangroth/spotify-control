@@ -63,6 +63,14 @@
                 <button id="poll-now-btn" class="btn btn-spotify btn-sm">{playback:playbackPollingButton()}</button>
             </div>
             <div class="app-row">
+                <div class="app-row-main"><div>{stats:statsAggregationsHeading()}</div><div class="small text-secondary">{stats:statsAggregationsDescription()}</div></div>
+                <button id="rebuild-aggregations-btn" class="btn btn-spotify btn-sm">{stats:statsRebuildAggregationsButton()}</button>
+            </div>
+            <div class="app-row">
+                <div class="app-row-main"><div>{dashboard:dashboardRefreshProfileLabel()}</div></div>
+                <button id="refresh-profile-btn" class="btn btn-spotify btn-sm">{dashboard:dashboardRefreshProfileLabel()}</button>
+            </div>
+            <div class="app-row">
                 <div class="app-row-main"><div>{catalog:catalogResyncHeading()}</div><div class="small text-secondary">{catalog:catalogResyncDescription()}</div></div>
                 <button id="resync-catalog-btn" class="btn btn-spotify btn-sm">{catalog:catalogResyncButton()}</button>
             </div>
@@ -105,6 +113,12 @@
         });
         document.getElementById('sync-missing-artists-btn').addEventListener('click', function() {
             postWithButton(this, '/settings/playback/sync-missing-artists', '{playback:playbackMissingArtistsSyncSuccess()}', '{playback:playbackMissingArtistsSyncErrorPrefix()}');
+        });
+        document.getElementById('rebuild-aggregations-btn').addEventListener('click', function() {
+            postWithButton(this, '/settings/playback/aggregations/rebuild', '{stats:statsRebuildAggregationsSuccess()}', '{stats:statsRebuildAggregationsErrorPrefix()}');
+        });
+        document.getElementById('refresh-profile-btn').addEventListener('click', function() {
+            postWithButton(this, '/settings/playback/profile/refresh', '{dashboard:dashboardProfileRefreshSuccess()}', '{dashboard:dashboardProfileRefreshErrorPrefix()}');
         });
         document.getElementById('poll-now-btn').addEventListener('click', function() {
             postWithButton(this, '/settings/playback/poll', '{playback:playbackPollingSuccess()}', '{playback:playbackPollingErrorPrefix()}');

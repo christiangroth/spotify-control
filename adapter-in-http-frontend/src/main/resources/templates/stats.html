@@ -1,34 +1,18 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {stats:statsTitle()}{/title}
     {#scripts}<script src="/settings-utils.js"></script>{/scripts}
+    {#pageTitle}{stats:statsTitle()}{/pageTitle}
+    {#pageSegments}
+    <div class="app-seg" role="tablist" data-testid="stats-tabs">
+        {#for tab in tabs}
+        <button class="{#if tab.first}active{/if}" id="tab-{tab.id}-btn" data-bs-toggle="tab" data-bs-target="#agg-{tab.id}" type="button" role="tab" aria-controls="agg-{tab.id}" aria-selected="{tab.first}">{tab.label}</button>
+        {/for}
+        <a href="/playback/events" data-testid="stats-history-link">{stats:statsHistoryLabel()}</a>
+    </div>
+    {/pageSegments}
     {#content}
-    <div class="app-page-container py-4 px-3 px-md-4">
-
-        <h1 class="mb-3 fs-4 fw-semibold">{stats:statsTitle()}</h1>
-
-        <div id="status-banner" class="alert d-none mb-3" role="alert"></div>
-
-        <h2 class="fs-5 fw-semibold mb-2">{stats:statsAggregationsHeading()}</h2>
-        <p class="text-secondary small mb-3">{stats:statsAggregationsDescription()}</p>
-        <button id="rebuild-aggregations-btn" class="btn btn-spotify btn-sm mb-4">{stats:statsRebuildAggregationsButton()}</button>
-
-        <ul class="nav nav-tabs mb-3" id="statsTabNav" role="tablist" data-testid="stats-tabs" style="border-bottom:1px solid #333;">
-            {#for tab in tabs}
-            <li class="nav-item" role="presentation">
-                <button class="nav-link {#if tab.first}active{/if}"
-                        id="tab-{tab.id}-btn"
-                        data-bs-toggle="tab"
-                        data-bs-target="#agg-{tab.id}"
-                        type="button"
-                        role="tab"
-                        aria-controls="agg-{tab.id}"
-                        aria-selected="{tab.first}"
-                        style="color:#aaa;background:transparent;border-color:transparent;">
-                    {tab.label}
-                </button>
-            </li>
-            {/for}
-        </ul>
+    <div class="app-page-container py-3 px-3">
+        <div id="status-banner" class="alert d-none shadow" role="alert" style="position:fixed;left:14px;right:14px;bottom:calc(var(--app-tab-height) + env(safe-area-inset-bottom) + 8px);z-index:1070;"></div>
 
         <div class="tab-content" id="statsTabContent">
         {#for tab in tabs}
@@ -45,42 +29,43 @@
                                 {/if}
                             </p>
                             {#if aggregation.data}
-                            <p class="mb-3" style="color:#fff;font-size:.85rem;">
-                                <span style="color:var(--spotify-green);font-weight:600;">{aggregation.data.totalPlaybackSeconds.formattedListeningDurationFromSeconds}</span>
-                                <span style="color:#888;"> {stats:statsListenedLabel()} {stats:statsEventsCountSuffix(aggregation.data.eventCount.formatted)}</span>
-                            </p>
+                            <div class="app-kpis mb-3" data-testid="stats-kpis-{tab.id}">
+                                <div class="app-kpi"><b style="color:var(--spotify-green);">{aggregation.data.totalPlaybackSeconds.formattedListeningDurationFromSeconds}</b><span>{stats:statsListenedLabel()}</span></div>
+                                <div class="app-kpi"><b>{aggregation.data.eventCount.formatted}</b><span>{stats:statsEventsLabel()}</span></div>
+                                <div class="app-kpi"><b>{aggregation.data.distinctArtistCount.formatted}</b><span>{stats:statsArtistsKpiLabel()}</span></div>
+                            </div>
 
                             <div class="row g-2 mb-3">
-                                <div class="col-12 col-md-4">
+                                <div class="col-12">
                                     <p class="mb-1" style="color:#888;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">{stats:statsTopTracksLabel(aggregation.topTracks.size.formatted, aggregation.data.distinctTrackCount.formatted)}</p>
                                     {#if aggregation.topTracks.empty}
                                     <p class="mb-0" style="color:#666;font-size:.8rem;">{stats:statsNoData()}</p>
                                     {#else}
-                                    <ul class="list-unstyled mb-0">
+                                    <ul class="list-unstyled mb-0 app-trunc">
                                         {#for entry in aggregation.topTracks}
                                         {#track-rank-entry entry=entry showDuration=true/}
                                         {/for}
                                     </ul>
                                     {/if}
                                 </div>
-                                <div class="col-12 col-md-4">
+                                <div class="col-12">
                                     <p class="mb-1" style="color:#888;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">{stats:statsTopAlbumsLabel(aggregation.topAlbums.size.formatted, aggregation.data.distinctAlbumCount.formatted)}</p>
                                     {#if aggregation.topAlbums.empty}
                                     <p class="mb-0" style="color:#666;font-size:.8rem;">{stats:statsNoData()}</p>
                                     {#else}
-                                    <ul class="list-unstyled mb-0">
+                                    <ul class="list-unstyled mb-0 app-trunc">
                                         {#for entry in aggregation.topAlbums}
                                         {#album-rank-entry entry=entry showDuration=true/}
                                         {/for}
                                     </ul>
                                     {/if}
                                 </div>
-                                <div class="col-12 col-md-4">
+                                <div class="col-12">
                                     <p class="mb-1" style="color:#888;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">{stats:statsTopArtistsLabel(aggregation.topArtists.size.formatted, aggregation.data.distinctArtistCount.formatted)}</p>
                                     {#if aggregation.topArtists.empty}
                                     <p class="mb-0" style="color:#666;font-size:.8rem;">{stats:statsNoData()}</p>
                                     {#else}
-                                    <ul class="list-unstyled mb-0">
+                                    <ul class="list-unstyled mb-0 app-trunc">
                                         {#for entry in aggregation.topArtists}
                                         {#artist-rank-entry entry=entry showDuration=true/}
                                         {/for}
@@ -102,15 +87,15 @@
                             {#else}
                             <p class="mb-2" style="color:#666;font-size:.82rem;">{stats:statsNoAggregationDataMessage()}</p>
                             <div class="row g-2">
-                                <div class="col-12 col-md-4">
+                                <div class="col-12">
                                     <p class="mb-1" style="color:#888;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">{stats:statsTopTracksTitle()}</p>
                                     <p class="mb-0" style="color:#666;font-size:.8rem;">{stats:statsNoData()}</p>
                                 </div>
-                                <div class="col-12 col-md-4">
+                                <div class="col-12">
                                     <p class="mb-1" style="color:#888;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">{stats:statsTopAlbumsTitle()}</p>
                                     <p class="mb-0" style="color:#666;font-size:.8rem;">{stats:statsNoData()}</p>
                                 </div>
-                                <div class="col-12 col-md-4">
+                                <div class="col-12">
                                     <p class="mb-1" style="color:#888;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">{stats:statsTopArtistsTitle()}</p>
                                     <p class="mb-0" style="color:#666;font-size:.8rem;">{stats:statsNoData()}</p>
                                 </div>
@@ -133,10 +118,27 @@
 
     </div>
 
+    <style>
+        .app-trunc:not(.expanded) > li:nth-child(n+4) { display: none; }
+    </style>
     <script>
-        document.getElementById('rebuild-aggregations-btn').addEventListener('click', function() {
-            postWithButton(this, '/settings/playback/aggregations/rebuild', '{stats:statsRebuildAggregationsSuccess()}', '{stats:statsRebuildAggregationsErrorPrefix()}');
-        });
+        (function() {
+            const allLabel = '{stats:statsShowAll()}';
+            document.querySelectorAll('.app-trunc').forEach(function(list) {
+                if (list.children.length <= 3) return;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-link p-0 mt-1';
+                btn.style.cssText = 'color:var(--spotify-green);text-decoration:none;font-size:.85rem;';
+                btn.setAttribute('data-testid', 'stats-show-all');
+                btn.textContent = allLabel;
+                btn.addEventListener('click', function() { list.classList.add('expanded'); btn.remove(); });
+                list.insertAdjacentElement('afterend', btn);
+            });
+            const hash = window.location.hash.replace('#', '');
+            const target = hash && document.getElementById('tab-' + hash + '-btn');
+            if (target) bootstrap.Tab.getOrCreateInstance(target).show();
+        })();
     </script>
     {/content}
 {/include}

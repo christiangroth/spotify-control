@@ -1,6 +1,7 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
 import de.chrgroth.spotify.control.domain.model.DashboardStats
+import de.chrgroth.spotify.control.domain.model.playback.aggregation.PlaybackAggregation
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
@@ -59,16 +60,13 @@ object Templates {
   external fun `health$snippet_navbar_playback_status`(stats: HealthStats): TemplateInstance
 
   @JvmStatic
-  external fun dashboard(displayName: String, stats: DashboardStats): TemplateInstance
+  external fun dashboard(displayName: String, stats: DashboardStats, weekly: PlaybackAggregation?): TemplateInstance
 
   @JvmStatic
   external fun `dashboard$snippet_playback_histogram`(stats: DashboardStats): TemplateInstance
 
   @JvmStatic
   external fun `dashboard$snippet_recently_played`(stats: DashboardStats): TemplateInstance
-
-  @JvmStatic
-  external fun `dashboard$snippet_listening_stats`(stats: DashboardStats): TemplateInstance
 
   @JvmStatic
   external fun catalog(
@@ -126,9 +124,6 @@ object Templates {
 
   @JvmStatic
   external fun `playback-event-viewer`(result: PlaybackEventViewerResult, prevDate: LocalDate, nextDate: LocalDate, today: LocalDate): TemplateInstance
-
-  @JvmStatic
-  external fun playback(displayName: String, stats: DashboardStats, eventsDate: LocalDate?): TemplateInstance
 
   @JvmStatic
   external fun `playlist-checks`(displayName: String, groups: List<PlaylistChecksResource.PlaylistCheckGroup>): TemplateInstance
