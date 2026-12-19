@@ -32,7 +32,6 @@ class PlaylistCheckDashboardRepositoryTests {
   }
 
   private fun buildSummary(lastCheck: Instant) = PlaylistCheckDashboardSummary(
-    displayName = "Test User",
     checks = listOf(
       AppPlaylistCheck(
         checkId = "playlist-1:test-check",
@@ -65,7 +64,7 @@ class PlaylistCheckDashboardRepositoryTests {
     val lastCheck = Clock.System.now().let { Instant.fromEpochMilliseconds(it.toEpochMilliseconds()) }
     playlistCheckDashboardRepository.save(buildSummary(lastCheck))
 
-    val updated = PlaylistCheckDashboardSummary(displayName = "Updated User", checks = emptyList(), playlistNameById = emptyMap())
+    val updated = PlaylistCheckDashboardSummary(checks = emptyList(), playlistNameById = emptyMap())
     playlistCheckDashboardRepository.save(updated)
 
     assertThat(playlistCheckDashboardRepository.find()).isEqualTo(updated)
