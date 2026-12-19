@@ -8,6 +8,9 @@ import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
 
 interface SingularityPort {
   fun getChallengerGroups(): List<SingularityChallengerGroup>
+
+  /** Number of artists with open challengers, without the track/artist lookups needed for display. */
+  fun countChallengerGroups(): Int
   fun acceptChallenger(artistId: String, trackId: String): Either<DomainError, Unit>
   fun discardChallenger(artistId: String, trackId: String): Either<DomainError, Unit>
   fun getArtistsForReview(): List<SingularityArtistReview>

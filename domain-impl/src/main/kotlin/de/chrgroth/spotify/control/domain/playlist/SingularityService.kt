@@ -50,6 +50,13 @@ class SingularityService(
   private val outboxPort: OutboxPort,
 ) : SingularityPort {
 
+  override fun countChallengerGroups(): Int {
+    currentUserResolver.userId() ?: return 0
+    val (endPlaylist, stagingPlaylist) = findEndAndStagingPlaylists() ?: return 0
+    val endArtistIds = endPlaylist.tracks.mapTo(mutableSetOf()) { it.mainArtistId }
+    return stagingPlaylist.tracks.map { it.mainArtistId }.filter { it in endArtistIds }.toSet().size
+  }
+
   override fun getChallengerGroups(): List<SingularityChallengerGroup> {
     currentUserResolver.userId() ?: return emptyList()
     val playlists = findEndAndStagingPlaylists() ?: return emptyList()

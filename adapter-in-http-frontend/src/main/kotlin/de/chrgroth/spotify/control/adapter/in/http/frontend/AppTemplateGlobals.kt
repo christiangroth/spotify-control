@@ -41,7 +41,7 @@ class AppTemplateGlobals(
       instance.computedData("followSuggestionCount") { followSuggestions.getFollowSuggestionsView().let { it.followCandidates.size + it.unfollowCandidates.size } }
       // Only referenced by the Playlists segmented control (one read per page view), never by the shell.
       instance.computedData("openCheckCount") { playlistChecks.getCheckDashboard().checks.count { it.violations.isNotEmpty() } }
-      instance.computedData("openChallengerCount") { singularity.getChallengerGroups().size }
+      instance.computedData("openChallengerCount") { singularity.countChallengerGroups() }
       val language = currentLanguage()
       instance.setLocale(language.locale)
       instance.data("currentLanguage", language.code)
