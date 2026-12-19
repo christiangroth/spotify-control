@@ -1,3 +1,12 @@
+# 0.134.5 (2026.12.19)
+
+## Bugfixes / Chore
+* Pages with long lists (playlist checks, challengers) load much faster again.
+
+
+
+---
+
 # 0.134.4 (2026.12.14)
 
 ## Bugfixes / Chore
