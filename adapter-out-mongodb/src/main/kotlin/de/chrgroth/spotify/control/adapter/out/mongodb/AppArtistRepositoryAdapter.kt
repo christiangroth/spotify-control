@@ -90,7 +90,7 @@ class AppArtistRepositoryAdapter(
     if (artistIds.isEmpty()) return emptyList()
     val cached = artistIds.mapNotNull { byId[it.value] }
     if (cached.size == artistIds.size) return cached
-    val missing = artistIds.filter { it.value !in byId }
+    val missing = artistIds.filter { !byId.containsKey(it.value) }
     val loaded = mongoQueryMetrics.timed("app_artist.findByArtistIds") {
       appArtistDocumentRepository.mongoCollection()
         .find(Filters.`in`(ID_FIELD, missing.map { it.value }))

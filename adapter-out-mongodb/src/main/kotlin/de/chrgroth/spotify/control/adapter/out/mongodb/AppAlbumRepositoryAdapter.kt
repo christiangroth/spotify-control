@@ -73,7 +73,7 @@ class AppAlbumRepositoryAdapter(
     if (albumIds.isEmpty()) return emptyList()
     val cached = albumIds.mapNotNull { byId[it.value] }
     if (cached.size == albumIds.size) return cached
-    val missing = albumIds.filter { it.value !in byId }
+    val missing = albumIds.filter { !byId.containsKey(it.value) }
     val loaded = mongoQueryMetrics.timed("app_album.findByAlbumIds") {
       appAlbumDocumentRepository.mongoCollection()
         .find(Filters.`in`(ID_FIELD, missing.map { it.value }))
