@@ -1,6 +1,8 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
+import de.chrgroth.spotify.control.domain.model.playback.aggregation.AggregationPeriodType
 import de.chrgroth.spotify.control.domain.port.`in`.infra.DashboardPort
+import de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort
 import de.chrgroth.spotify.control.domain.port.`in`.user.UserProfilePort
 import de.chrgroth.spotify.control.domain.port.out.infra.ResponseTimingPort
 import io.quarkus.qute.TemplateInstance
@@ -11,6 +13,10 @@ import jakarta.ws.rs.GET
 import jakarta.ws.rs.Path
 import jakarta.ws.rs.Produces
 import jakarta.ws.rs.core.MediaType
+import kotlinx.datetime.LocalDate
+import java.time.DayOfWeek
+import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
 
 @Path("/dashboard")
 @ApplicationScoped
@@ -19,6 +25,7 @@ class DashboardResource(
   private val securityIdentity: SecurityIdentity,
   private val userProfile: UserProfilePort,
   private val dashboard: DashboardPort,
+  private val playbackAggregationPort: PlaybackAggregationPort,
   private val httpResponseMetrics: ResponseTimingPort,
 ) {
 
@@ -28,7 +35,12 @@ class DashboardResource(
   fun dashboard(): TemplateInstance = httpResponseMetrics.timed("page.dashboard.view") { details ->
     val displayName = details.detail("dashboard.view.display-name") { userProfile.getDisplayName() ?: securityIdentity.principal.name }
     val stats = dashboard.getStats()
-    Templates.dashboard(displayName, stats)
+    val monday = java.time.LocalDate.now(ZoneOffset.UTC).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val weekStart = LocalDate(monday.year, monday.monthValue, monday.dayOfMonth)
+    val weekly = details.detail("dashboard.view.week-aggregation") {
+      playbackAggregationPort.findByPeriods(listOf(AggregationPeriodType.WEEK to weekStart), 1)[AggregationPeriodType.WEEK to weekStart]
+    }
+    Templates.dashboard(displayName, stats, weekly)
   }
 
   @GET
@@ -46,13 +58,4 @@ class DashboardResource(
   fun snippetRecentlyPlayed(): TemplateInstance = httpResponseMetrics.timed("fragment.dashboard.recently-played") {
     Templates.`dashboard$snippet_recently_played`(dashboard.getRecentlyPlayed())
   }
-
-  @GET
-  @Path("/snippets/listening-stats")
-  @Authenticated
-  @Produces(MediaType.TEXT_HTML)
-  fun snippetListeningStats(): TemplateInstance = httpResponseMetrics.timed("fragment.dashboard.listening-stats") {
-    Templates.`dashboard$snippet_listening_stats`(dashboard.getListeningStats())
-  }
-
 }

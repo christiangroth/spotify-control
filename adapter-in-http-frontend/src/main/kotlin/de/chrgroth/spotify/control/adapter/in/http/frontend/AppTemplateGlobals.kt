@@ -3,6 +3,8 @@ package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 import de.chrgroth.spotify.control.adapter.`in`.http.frontend.i18n.Language
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogBrowserPort
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.FollowSuggestionsPort
+import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
+import de.chrgroth.spotify.control.domain.port.`in`.playlist.SingularityPort
 import io.quarkus.qute.EngineBuilder
 import io.vertx.ext.web.RoutingContext
 import jakarta.enterprise.context.ApplicationScoped
@@ -15,6 +17,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty
 class AppTemplateGlobals(
   private val catalogBrowser: CatalogBrowserPort,
   private val followSuggestions: FollowSuggestionsPort,
+  private val playlistChecks: PlaylistCheckPort,
+  private val singularity: SingularityPort,
 ) {
 
   @field:ConfigProperty(name = "quarkus.application.version")
@@ -35,6 +39,9 @@ class AppTemplateGlobals(
       // layout navbar), so message templates never trigger these lookups.
       instance.computedData("undecidedArtistCount") { catalogBrowser.getCatalogStats().undecidedArtistCount }
       instance.computedData("followSuggestionCount") { followSuggestions.getFollowSuggestionsView().let { it.followCandidates.size + it.unfollowCandidates.size } }
+      // Only referenced by the Playlists segmented control (one read per page view), never by the shell.
+      instance.computedData("openCheckCount") { playlistChecks.getCheckDashboard().checks.count { it.violations.isNotEmpty() } }
+      instance.computedData("openChallengerCount") { singularity.countChallengerGroups() }
       val language = currentLanguage()
       instance.setLocale(language.locale)
       instance.data("currentLanguage", language.code)

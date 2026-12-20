@@ -2,7 +2,7 @@
 <html lang="{currentLanguage}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{#insert title}{msg:commonAppName()}{/insert}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -37,22 +37,236 @@
             background-repeat: no-repeat;
             color: var(--color-text-primary);
         }
-        .app-navbar {
-            background-color: #000000;
+        html {
+            background-color: var(--color-bg-page);
         }
-        .app-navbar .app-name {
-            color: #ffffff;
+        body {
+            overscroll-behavior-y: none;
+            padding-bottom: calc(var(--app-tab-height) + env(safe-area-inset-bottom) + 16px);
+        }
+        :root {
+            --app-tab-height: 56px;
+            --color-badge: #e0b870;
+        }
+        /* Sticky header: fully opaque; the box-shadow spread covers any overscroll area above the viewport. */
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            background-color: var(--color-bg-page);
+            padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+            border-bottom: 1px solid var(--color-border);
+            box-shadow: 0 -100px 0 100px var(--color-bg-page);
+        }
+        .app-header-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+        .app-header-title {
+            font-size: 1.1rem;
             font-weight: 600;
-            letter-spacing: 0.04em;
+            margin: 0;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
-        .app-navbar .app-version {
+        .app-status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: 999px;
+            padding: 4px 12px;
             color: var(--color-text-muted);
-            font-size: 0.8rem;
+            line-height: 1;
         }
-        .app-navbar .nav-link {
-            padding-left: 0.375rem;
-            padding-right: 0.375rem;
+        .app-status-pill i {
+            font-size: 16px;
+            color: #888888;
         }
+        .app-outbox-popup {
+            display: none;
+            position: fixed;
+            left: 8px;
+            right: 8px;
+            top: calc(56px + env(safe-area-inset-top));
+            max-width: 704px;
+            margin: 0 auto;
+            max-height: 70vh;
+            overflow: auto;
+            z-index: 1060;
+            background-color: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: .5rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, .6);
+            color: var(--color-text-primary);
+        }
+        /* Segmented control (page-level sub-tabs) living inside the sticky header */
+        .app-seg {
+            display: flex;
+            background-color: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: 10px;
+            padding: 3px;
+            gap: 3px;
+            margin: 10px auto 0;
+            max-width: 720px;
+        }
+        .app-seg > a, .app-seg > button {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 4px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            font-size: .9rem;
+            color: var(--color-text-muted);
+            text-decoration: none;
+        }
+        .app-seg > .on, .app-seg > .active {
+            background-color: #333333;
+            color: var(--color-text-primary);
+            font-weight: 600;
+        }
+        .app-badge {
+            display: inline-block;
+            background-color: var(--color-badge);
+            color: #1a1a1a;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 6px;
+            min-width: 18px;
+            text-align: center;
+            line-height: 1.3;
+        }
+        .app-badge.red { background-color: var(--color-danger); color: #ffffff; }
+        .app-badge.green { background-color: var(--spotify-green); color: #000000; }
+        .app-tabbar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1040;
+            display: flex;
+            background-color: #181818;
+            border-top: 1px solid var(--color-border);
+            padding-bottom: env(safe-area-inset-bottom);
+            box-shadow: 0 100px 0 100px #181818;
+        }
+        .app-tabbar a {
+            flex: 1;
+            height: var(--app-tab-height);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            font-size: 10.5px;
+            color: var(--color-text-muted);
+            text-decoration: none;
+            position: relative;
+        }
+        .app-tabbar a i { font-size: 20px; line-height: 1; }
+        .app-tabbar a.active { color: var(--spotify-green); }
+        .app-tabbar .app-badge {
+            position: absolute;
+            top: 4px;
+            left: calc(50% + 6px);
+            font-size: 10px;
+            padding: 0 5px;
+        }
+        .app-action-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: calc(var(--app-tab-height) + env(safe-area-inset-bottom));
+            z-index: 1035;
+            background-color: #242424;
+            border-top: 1px solid var(--color-border);
+            padding: 8px 14px;
+            display: none;
+            gap: 8px;
+            align-items: center;
+        }
+        .app-action-bar.show { display: flex; }
+        .app-action-bar > span { flex: 1; font-size: .85rem; color: var(--color-text-muted); }
+        .app-kpis {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+            gap: 8px;
+        }
+        .app-kpi {
+            min-width: 0;
+            background-color: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: 10px;
+            padding: 8px 12px;
+        }
+        .app-kpi b { display: block; font-size: 1.1rem; }
+        .app-kpi span { font-size: .75rem; color: var(--color-text-muted); }
+        .app-list {
+            background-color: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .app-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-top: 1px solid var(--color-border);
+            min-height: 52px;
+            color: var(--color-text-primary);
+            text-decoration: none;
+        }
+        .app-row:first-child { border-top: 0; }
+        .app-row .app-row-main { flex: 1; min-width: 0; }
+        .app-row .app-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .app-row .app-row-sub { font-size: .8rem; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .app-collapse:not(.open) > .app-collapse-body { display: none; }
+        .app-collapse .app-chev { transition: transform .2s; }
+        .app-collapse.open > .app-collapse-toggle .app-chev, .app-collapse.open > * > .app-collapse-toggle .app-chev { transform: rotate(90deg); }
+        .app-collapse-toggle { color: var(--color-text-primary); }
+        .app-h2 {
+            font-size: .8rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--color-text-muted);
+            margin: 18px 0 8px;
+            font-weight: 600;
+        }
+        .app-todo {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .app-todo-card {
+            background-color: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            padding: 12px;
+            min-height: 84px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            color: var(--color-text-primary);
+            text-decoration: none;
+        }
+        .app-todo-card b { font-size: 1.6rem; line-height: 1.1; color: var(--color-badge); }
+        .app-todo-card.ok b { color: var(--spotify-green); }
+        .app-todo-card span { font-size: .8rem; color: var(--color-text-muted); }
         .btn-spotify {
             background-color: var(--spotify-green);
             color: #000000;
@@ -85,49 +299,9 @@
            by every page instead of Bootstrap's `.container`/`.container-fluid` directly. */
         .app-page-container {
             width: 100%;
-        }
-        @media (min-width: 992px) {
-            .app-page-container {
-                max-width: 66.6667%;
-                margin-left: auto;
-                margin-right: auto;
-            }
-        }
-        /* Cross-page navigation tiles shown below the top navbar */
-        .app-page-nav {
-            background-color: #000000;
-            border-bottom: 1px solid var(--color-border);
-        }
-        /* CSS Grid instead of a fixed 12-column row: tile width adapts to the available space,
-           so the tile count no longer has to divide evenly into 12 columns. */
-        .app-page-nav .nav-tiles {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-            gap: .5rem;
-        }
-        /* Below the sm breakpoint tiles show icons only (see .nav-tile-label/.nav-tile-icon below), so the
-           110px minimum sized for icon+label tiles no longer applies - fix the grid at 3 columns instead of
-           letting auto-fit pick an inconsistent count based on the exact viewport width. */
-        @media (max-width: 575.98px) {
-            .app-page-nav .nav-tiles {
-                grid-template-columns: repeat(3, 1fr);
-            }
-        }
-        .nav-tile-label {
-            color: var(--color-text-primary);
-        }
-        .nav-tile-icon {
-            color: var(--color-text-primary);
-        }
-        .nav-tile.active {
-            background-color: var(--spotify-green) !important;
-            border-color: var(--spotify-green) !important;
-        }
-        .nav-tile.active .nav-tile-label {
-            color: #000000;
-        }
-        .nav-tile.active .nav-tile-icon {
-            color: #000000;
+            max-width: 720px;
+            margin-left: auto;
+            margin-right: auto;
         }
         /* Section label / card subtitle */
         .app-section-label {
@@ -308,149 +482,35 @@
     </style>
 </head>
 <body>
-    <nav class="app-navbar d-flex align-items-center px-3 py-2">
-        <a href="/" class="d-flex align-items-center text-decoration-none me-2">
-            <img src="/favicon.svg" alt="{msg:layoutLogoAlt()}" width="24" height="24" class="me-2">
-            <span class="app-name">{msg:commonAppName()}</span>
-        </a>
-        {#insert appVersion}<a href="/docs/releasenotes/RELEASENOTES.md" class="app-version me-2 text-decoration-none" data-testid="version-link">{appBuildVersion}</a>{/insert}
-        {#insert leftNavLinks}
-        <button type="button" id="language-toggle" class="nav-link text-white me-3 bg-transparent border-0 p-0 fw-bold" data-testid="language-toggle-button" title="{msg:layoutLanguageToggleLabel()}" aria-label="{msg:layoutLanguageToggleLabel()}">
-            <span class="language-toggle-label-en" aria-hidden="true">EN</span>
-            <span class="language-toggle-label-xx" aria-hidden="true">_</span>
-        </button>
-        <div class="d-flex align-items-center ms-1" id="navbar-health-indicators">
-            <div class="position-relative me-2" id="navbar-outbox-wrapper" style="cursor:default;">
-                <button type="button" id="navbar-outbox-icon" class="btn p-0 border-0 bg-transparent lh-1" aria-label="{msg:layoutOutboxStatusLabel()}" title="{msg:layoutOutboxStatusLabel()}" data-testid="navbar-outbox-icon">
-                    <i class="bi bi-inbox" id="navbar-outbox-svg" style="font-size:18px;color:#888888;vertical-align:middle;"></i>
+    {#insert appHeader}
+    <header class="app-header" data-testid="app-header">
+        <div class="app-header-row">
+            <h1 class="app-header-title">{#insert pageTitle}{msg:commonAppName()}{/insert}</h1>
+            <div id="navbar-health-indicators" class="position-relative">
+                <button type="button" id="navbar-outbox-icon" class="app-status-pill" aria-label="{msg:layoutOutboxStatusLabel()}" title="{msg:layoutOutboxStatusLabel()}" data-testid="navbar-outbox-icon">
+                    <i class="bi bi-inbox" id="navbar-outbox-svg"></i>
+                    <i class="bi bi-music-note-beamed" id="navbar-playback-svg" data-testid="navbar-playback-icon" title="{msg:layoutPlaybackStatusLabel()}"></i>
                 </button>
-                <div id="navbar-outbox-popup" style="display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:9999;min-width:340px;background-color:#1e1e1e;border:1px solid #333;border-radius:.375rem;box-shadow:0 4px 16px rgba(0,0,0,.6);">
-                    <div id="navbar-outbox-popup-content" style="color:#e0e0e0;"></div>
-                </div>
-            </div>
-            <button type="button" id="navbar-playback-icon" class="btn p-0 border-0 bg-transparent lh-1 me-2" aria-label="{msg:layoutPlaybackStatusLabel()}" title="{msg:layoutPlaybackStatusLabel()}" data-testid="navbar-playback-icon">
-                <i class="bi bi-music-note-beamed" id="navbar-playback-svg" style="font-size:18px;color:#888888;vertical-align:middle;"></i>
-            </button>
-        </div>
-        <span class="me-auto"></span>
-        {/insert}
-        {#insert navLinks}
-        <div class="dropdown me-3">
-            <button type="button" class="nav-link text-white dropdown-toggle bg-transparent border-0 p-0" data-bs-toggle="dropdown" aria-expanded="false" data-testid="technical-menu" title="{msg:layoutTechnicalMenuLabel()}"><i class="bi bi-tools" style="font-size:18px;"></i></button>
-            <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
-                <li><a href="/health" class="dropdown-item" data-testid="health-link"><i class="bi bi-activity me-2"></i>{msg:layoutNavHealthLabel()}</a></li>
-                <li><a href="/catalog-sync" class="dropdown-item" data-testid="catalog-sync-link"><i class="bi bi-arrow-repeat me-2"></i>{msg:layoutNavCatalogSyncLabel()}</a></li>
-                <li><a href="/outbox-viewer" class="dropdown-item" data-testid="outbox-viewer-link"><i class="bi bi-clock-fill me-2"></i>{msg:layoutNavOutboxLabel()}</a></li>
-                <li><a href="/config" class="dropdown-item" data-testid="config-link"><i class="bi bi-gear me-2"></i>{msg:layoutNavConfigLabel()}</a></li>
-                <li><a href="/logs-viewer" class="dropdown-item" data-testid="logs-viewer-link"><i class="bi bi-exclamation-circle me-2"></i>{msg:layoutNavLogsUiLabel()}</a></li>
-                {#if grafanaCloudStackUrl}
-                <li><a href="{grafanaCloudStackUrl}/d/q-spotify-control-overview/overview" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="grafana-overview-link"><i class="bi bi-bar-chart-line-fill me-2"></i>{msg:layoutNavGrafanaOverviewLabel()}</a></li>
-                <li><a href="{grafanaCloudStackUrl}/d/q-spotify-control-logs/quarkus-logs" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="grafana-logs-link"><i class="bi bi-bar-chart-line-fill me-2"></i>{msg:layoutNavGrafanaLogsLabel()}</a></li>
-                <li><a href="{grafanaCloudStackUrl}/d/q-spotify-control-technical/technical-overview" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="grafana-technical-overview-link"><i class="bi bi-bar-chart-line-fill me-2"></i>{msg:layoutNavGrafanaTechnicalLabel()}</a></li>
-                <li><a href="{grafanaCloudStackUrl}/d/q-spotify-control-domain/domain-overview" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="grafana-domain-overview-link"><i class="bi bi-bar-chart-line-fill me-2"></i>{msg:layoutNavGrafanaDomainLabel()}</a></li>
-                {/if}
-                <li><a href="/mongodb-viewer" class="dropdown-item" data-testid="mongodb-viewer-link"><i class="bi bi-database me-2"></i>{msg:layoutNavMongodbViewerLabel()}</a></li>
-                <li><a href="https://cloud.mongodb.com/v2/699f08e3a7adcacf36dd2d4a#/explorer" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="mongodb-atlas-link"><i class="bi bi-database me-2"></i>{msg:layoutNavMongodbAtlasLabel()}</a></li>
-                <li><a href="/docs/arc42/arc42.md" class="dropdown-item" data-testid="docs-link"><i class="bi bi-book me-2"></i>{msg:layoutNavDocsLabel()}</a></li>
-                <li><a href="https://github.com/christiangroth/spotify-control" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="github-link"><i class="bi bi-github me-2"></i>{msg:layoutNavGithubLabel()}</a></li>
-                <li><a href="/spotify-debug" class="dropdown-item" data-testid="spotify-debug-link"><i class="bi bi-bug me-2"></i>{msg:layoutNavSpotifyDebugLabel()}</a></li>
-                <li><a href="https://developer.spotify.com/documentation/web-api" target="_blank" rel="noopener noreferrer" class="dropdown-item" data-testid="spotify-api-link"><i class="bi bi-spotify me-2" aria-label="{msg:commonSpotifyLogoAriaLabel()}"></i>{msg:layoutNavSpotifyApiLabel()}</a></li>
-            </ul>
-        </div>
-        <a href="/logout" class="btn btn-sm btn-outline-secondary" data-testid="logout-link">{msg:commonLogout()}</a>
-        {/insert}
-    </nav>
-    {#insert pageNav}
-    <div class="app-page-nav px-3 py-2">
-        <div class="nav-tiles" data-testid="nav-tiles">
-            <div>
-                <a href="/dashboard" class="text-decoration-none" data-testid="nav-tile-dashboard">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-grid-fill nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTileDashboardLabel()}</span>
-                    </div>
-                </div>
-                </a>
-            </div>
-            <div>
-                <a href="/stats" class="text-decoration-none" data-testid="nav-tile-stats">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-bar-chart-fill nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTileStatsLabel()}</span>
-                    </div>
-                </div>
-                </a>
-            </div>
-            <div>
-                <a href="/playlists/settings" class="text-decoration-none" data-testid="nav-tile-playlists">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-file-text nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTilePlaylistsLabel()}</span>
-                    </div>
-                </div>
-                </a>
-            </div>
-            <div>
-                <a href="/playlists/checks" class="text-decoration-none" data-testid="nav-tile-checks">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-check-circle-fill nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTileChecksLabel()}</span>
-                    </div>
-                </div>
-                </a>
-            </div>
-            <div>
-                <a href="/playlists/challengers" class="text-decoration-none" data-testid="nav-tile-challengers">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-arrow-left-right nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTileChallengersLabel()}</span>
-                    </div>
-                </div>
-                </a>
-            </div>
-            <div>
-                <a href="/following" class="text-decoration-none position-relative d-block" data-testid="nav-tile-following">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-person-plus-fill nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTileFollowingLabel()}</span>
-                    </div>
-                </div>
-                {#if followSuggestionCount > 0}
-                <span class="badge rounded-pill" style="position:absolute;top:-6px;right:-6px;background-color:#e0b870;color:#1a1a1a;font-size:.65rem;" data-testid="nav-tile-following-badge" title="{msg:layoutFollowingBadgeTooltip(followSuggestionCount.formatted)}">{followSuggestionCount.formatted}</span>
-                {/if}
-                </a>
-            </div>
-            <div>
-                <a href="/catalog" class="text-decoration-none position-relative d-block" data-testid="nav-tile-catalog">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-book nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTileCatalogLabel()}</span>
-                    </div>
-                </div>
-                {#if undecidedArtistCount > 0}
-                <span class="badge rounded-pill" style="position:absolute;top:-6px;right:-6px;background-color:#e0b870;color:#1a1a1a;font-size:.65rem;" data-testid="nav-tile-catalog-badge" title="{msg:layoutCatalogBadgeTooltip(undecidedArtistCount.formatted)}">{undecidedArtistCount.formatted}</span>
-                {/if}
-                </a>
-            </div>
-            <div>
-                <a href="/playback" class="text-decoration-none" data-testid="nav-tile-playback">
-                <div class="card app-card nav-tile h-100">
-                    <div class="card-body py-2 px-1 px-sm-2 px-md-3 d-flex align-items-center justify-content-center gap-2">
-                        <i class="bi bi-play-fill nav-tile-icon flex-shrink-0 d-inline-block d-sm-none d-md-inline-block" style="font-size:18px;"></i>
-                        <span class="fw-semibold nav-tile-label d-none d-sm-inline" style="font-size:.9rem;">{msg:layoutNavTilePlaybackLabel()}</span>
-                    </div>
-                </div>
-                </a>
             </div>
         </div>
+        {#insert pageSegments}{/insert}
+    </header>
+    <div id="navbar-outbox-popup" class="app-outbox-popup">
+        <div id="navbar-outbox-popup-content"></div>
     </div>
+    {/insert}
+    {#insert tabBar}
+    <nav class="app-tabbar" data-testid="tab-bar">
+        <a href="/dashboard" data-tab="home" data-testid="tab-home"><i class="bi bi-house-fill"></i>{msg:layoutTabHomeLabel()}</a>
+        <a href="/stats" data-tab="stats" data-testid="tab-stats"><i class="bi bi-bar-chart-fill"></i>{msg:layoutTabStatsLabel()}</a>
+        <a href="/playlists/settings" data-tab="playlists" data-testid="tab-playlists"><i class="bi bi-music-note-list"></i>{msg:layoutTabPlaylistsLabel()}
+            {#let playlistBadge=openCheckCount}{#if playlistBadge > 0}<span class="app-badge red" data-testid="tab-playlists-badge">{playlistBadge.formatted}</span>{/if}{/let}
+        </a>
+        <a href="/following" data-tab="artists" data-testid="tab-artists"><i class="bi bi-people-fill"></i>{msg:layoutTabArtistsLabel()}
+            {#let artistBadge=followSuggestionCount.plus(undecidedArtistCount)}{#if artistBadge > 0}<span class="app-badge" data-testid="tab-artists-badge">{artistBadge.formatted}</span>{/if}{/let}
+        </a>
+        <a href="/more" data-tab="more" data-testid="tab-more"><i class="bi bi-three-dots"></i>{msg:layoutTabMoreLabel()}</a>
+    </nav>
     {/insert}
     <script src="/webjars/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="/webjars/marked/lib/marked.umd.js"></script>
@@ -467,7 +527,7 @@
     {#insert navbarSse}
     <script>
         (function () {
-            var outboxWrapper = document.getElementById('navbar-outbox-wrapper');
+            var outboxWrapper = document.getElementById('navbar-outbox-icon');
             var outboxSvg = document.getElementById('navbar-outbox-svg');
             var outboxPopup = document.getElementById('navbar-outbox-popup');
             var outboxPopupContent = document.getElementById('navbar-outbox-popup-content');
@@ -540,8 +600,13 @@
             window.resumeOutboxPartition = window.resumeOutboxPartition || resumeOutboxPartition;
 
             if (outboxWrapper && outboxPopup) {
-                outboxWrapper.addEventListener('mouseenter', function () { outboxPopup.style.display = 'block'; });
-                outboxWrapper.addEventListener('mouseleave', function () { outboxPopup.style.display = 'none'; });
+                outboxWrapper.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    outboxPopup.style.display = outboxPopup.style.display === 'block' ? 'none' : 'block';
+                });
+                document.addEventListener('click', function (e) {
+                    if (!outboxPopup.contains(e.target)) outboxPopup.style.display = 'none';
+                });
                 refreshOutboxPopupContent();
             }
 
@@ -560,18 +625,17 @@
     </script>
     <script>
         (function() {
-            const path = window.location.pathname;
-            document.querySelectorAll('.dropdown-menu a.dropdown-item[href]').forEach(function(link) {
-                if (link.getAttribute('href') === path) {
-                    link.classList.add('active');
-                }
-            });
-            document.querySelectorAll('[data-testid="nav-tiles"] a[href]').forEach(function(link) {
-                const href = link.getAttribute('href');
-                if (path === href || path.startsWith(href + '/')) {
-                    const tile = link.querySelector('.nav-tile');
-                    if (tile) tile.classList.add('active');
-                }
+            var path = window.location.pathname;
+            function tabFor(p) {
+                if (p === '/' || p.indexOf('/dashboard') === 0) return 'home';
+                if (p.indexOf('/stats') === 0 || p.indexOf('/playback') === 0) return 'stats';
+                if (p.indexOf('/playlists') === 0 || p.indexOf('/playlist-checks') === 0 || p.indexOf('/settings/playlist') === 0) return 'playlists';
+                if (p === '/following' || p.indexOf('/following/') === 0 || p === '/catalog' || p.indexOf('/catalog/') === 0) return 'artists';
+                return 'more';
+            }
+            var active = tabFor(path);
+            document.querySelectorAll('.app-tabbar a[data-tab]').forEach(function (link) {
+                if (link.dataset.tab === active) link.classList.add('active');
             });
         })();
     </script>

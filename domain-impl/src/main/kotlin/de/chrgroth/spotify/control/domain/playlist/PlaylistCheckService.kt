@@ -20,7 +20,6 @@ import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistCheckNotific
 import de.chrgroth.spotify.control.domain.port.out.readmodel.PlaylistCheckDashboardRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.user.SpotifyAccessTokenPort
-import de.chrgroth.spotify.control.domain.port.out.user.UserRepositoryPort
 import de.chrgroth.spotify.control.domain.user.CurrentUserResolver
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
@@ -36,7 +35,6 @@ class PlaylistCheckService(
   private val checkRunners: Instance<PlaylistCheckRunner>,
   private val playlistRepository: PlaylistRepositoryPort,
   private val playlistCheckRepository: AppPlaylistCheckRepositoryPort,
-  private val userRepository: UserRepositoryPort,
   private val currentUserResolver: CurrentUserResolver,
   private val dashboardRefresh: DashboardRefreshPort,
   private val notification: PlaylistCheckNotificationPort,
@@ -99,7 +97,6 @@ class PlaylistCheckService(
   override fun getCheckDashboard(): PlaylistCheckDashboard {
     val summary = playlistCheckDashboardRepository.find() ?: EMPTY_SUMMARY
     return PlaylistCheckDashboard(
-      displayName = summary.displayName,
       checks = summary.checks,
       playlistNameById = summary.playlistNameById,
       displayNames = getDisplayNames(),
@@ -119,13 +116,11 @@ class PlaylistCheckService(
   override fun pendingAlbumUpgradeCount(): Int = cachedPendingAlbumUpgradeCount
 
   private fun buildCheckDashboardSummary(): PlaylistCheckDashboardSummary {
-    val displayNameFuture = managedExecutor.supplyAsync { userRepository.get()?.displayName ?: "" }
     val playlistNamesFuture = managedExecutor.supplyAsync {
       playlistRepository.findAll().associateBy({ it.spotifyPlaylistId }, { it.name })
     }
     val checksFuture = managedExecutor.supplyAsync { playlistCheckRepository.findAll() }
     return PlaylistCheckDashboardSummary(
-      displayName = displayNameFuture.join(),
       playlistNameById = playlistNamesFuture.join(),
       checks = checksFuture.join(),
     )
@@ -222,7 +217,7 @@ class PlaylistCheckService(
   }
 
   companion object : KLogging() {
-    private val EMPTY_SUMMARY = PlaylistCheckDashboardSummary(displayName = "", checks = emptyList(), playlistNameById = emptyMap())
+    private val EMPTY_SUMMARY = PlaylistCheckDashboardSummary(checks = emptyList(), playlistNameById = emptyMap())
     private const val ALBUM_UPGRADE_CHECK_ID = "track-from-latest-release"
   }
 }

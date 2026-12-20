@@ -97,7 +97,7 @@ class PlaybackAggregationRepositoryAdapter(
             Filters.lte(PERIOD_START_FIELD, to.toString()),
           ),
         )
-        .projection(Projections.include(PERIOD_START_FIELD, EVENT_COUNT_FIELD, TOTAL_PLAYBACK_SECONDS_FIELD, ARTIST_ENTRIES_FIELD, TRACK_ENTRIES_FIELD))
+        .projection(Projections.include(PERIOD_START_FIELD, EVENT_COUNT_FIELD, TOTAL_PLAYBACK_SECONDS_FIELD))
         .toList()
         .map { it.toSummary() }
     }
@@ -165,8 +165,6 @@ class PlaybackAggregationRepositoryAdapter(
     periodStart = LocalDate.parse(periodStart),
     totalPlaybackSeconds = totalPlaybackSeconds,
     eventCount = eventCount,
-    artistEntries = artistEntries.map { it.toDomain() },
-    trackEntries = trackEntries.map { it.toDomain() },
   )
 
   private fun PlaybackAggregationEntryDocument.toDomain(): AggregationRankEntry = AggregationRankEntry(

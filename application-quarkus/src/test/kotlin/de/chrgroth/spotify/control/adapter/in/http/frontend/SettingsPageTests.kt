@@ -139,9 +139,7 @@ class SettingsPageTests {
       .get("/playlists/settings")
       .then()
       .statusCode(200)
-      .body(containsString("1 <button"))
-      .body(containsString("badge rounded-pill text-bg-secondary"))
-      .body(containsString(">1</span></button>"))
+      .body(containsString("data-playlist-name=\"Playlist For Artists Cell Value Test\""))
   }
 
   @Test
@@ -224,7 +222,7 @@ class SettingsPageTests {
       .then()
       .statusCode(200)
       .body(containsString("Playlist For Known Artist Test"))
-      .body(not(containsString("badge rounded-pill text-bg-secondary")))
+      .body(not(containsString("data-playlist-name=")))
   }
 
   @Test
@@ -249,65 +247,26 @@ class SettingsPageTests {
   }
 
   @Test
-  fun `playback page is available at new url and displays playback heading`() {
+  fun `old playback page redirects to playback events and keeps a valid date`() {
     given()
-      .`when`()
-      .get("/playback")
-      .then()
-      .statusCode(200)
-      .contentType(containsString("text/html"))
-      .body(containsString("Playback"))
-  }
-
-  @Test
-  fun `playback page displays playback event stats tiles`() {
-    given()
-      .`when`()
-      .get("/playback")
-      .then()
-      .statusCode(200)
-      .body(containsString("Playback Events (Last 30 Days)"))
-      .body(containsString("Total Playback Events"))
-  }
-
-  @Test
-  fun `playback page stats tiles link to playback events page without date by default`() {
-    given()
-      .`when`()
-      .get("/playback")
-      .then()
-      .statusCode(200)
-      .body(containsString("""href="/playback/events" """))
-  }
-
-  @Test
-  fun `playback page stats tiles link to playback events page for requested date`() {
-    given()
+      .redirects().follow(false)
       .`when`()
       .get("/playback?date=2026-06-01")
       .then()
-      .statusCode(200)
-      .body(containsString("""href="/playback/events?date=2026-06-01" """))
+      .statusCode(303)
+      .header("Location", containsString("/playback/events?date=2026-06-01"))
   }
 
   @Test
-  fun `playback page displays recreate playback data button`() {
+  fun `more page displays maintenance actions moved from playback and catalog`() {
     given()
       .`when`()
-      .get("/playback")
+      .get("/more")
       .then()
       .statusCode(200)
       .body(containsString("Recreate Playback Data"))
-  }
-
-  @Test
-  fun `playback page displays sync missing artists button`() {
-    given()
-      .`when`()
-      .get("/playback")
-      .then()
-      .statusCode(200)
       .body(containsString("Sync Missing Artists"))
+      .body(containsString("Wipe Catalog"))
   }
 
   @Test

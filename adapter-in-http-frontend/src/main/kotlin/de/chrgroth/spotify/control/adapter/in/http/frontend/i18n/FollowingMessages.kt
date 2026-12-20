@@ -13,9 +13,6 @@ interface FollowingMessages {
   @Message
   fun title(): String
 
-  @Message
-  fun suggestionsLinkLabel(): String
-
   @Message("Followed artist data last synced {date}")
   fun lastSyncLabel(date: String): String
 
@@ -33,4 +30,16 @@ interface FollowingMessages {
 
   @Message
   fun artistImagePlaceholderAriaLabel(): String
+
+  @Message
+  fun segArtistsTitle(): String
+
+  @Message
+  fun segSuggestions(): String
+
+  @Message
+  fun segFollowing(): String
+
+  @Message
+  fun segCatalog(): String
 }

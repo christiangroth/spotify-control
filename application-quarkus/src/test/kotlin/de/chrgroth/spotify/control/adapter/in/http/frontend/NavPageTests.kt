@@ -12,81 +12,101 @@ import org.junit.jupiter.api.Test
 class NavPageTests {
 
   @Test
-  fun `dashboard page displays cross-page navigation with dashboard tile first`() {
+  fun `dashboard page displays the bottom tab bar with five tabs`() {
     given()
       .`when`()
       .get("/dashboard")
       .then()
       .statusCode(200)
-      .body(containsString("""data-testid="nav-tiles""""))
-      .body(containsString("""data-testid="nav-tile-dashboard""""))
-      .body(containsString("""data-testid="nav-tile-stats""""))
-      .body(containsString("""data-testid="nav-tile-playlists""""))
-      .body(containsString("""data-testid="nav-tile-checks""""))
-      .body(containsString("""data-testid="nav-tile-following""""))
-      .body(containsString("""data-testid="nav-tile-catalog""""))
-      .body(containsString("""data-testid="nav-tile-playback""""))
+      .body(containsString("""data-testid="tab-bar""""))
+      .body(containsString("""data-testid="tab-home""""))
+      .body(containsString("""data-testid="tab-stats""""))
+      .body(containsString("""data-testid="tab-playlists""""))
+      .body(containsString("""data-testid="tab-artists""""))
+      .body(containsString("""data-testid="tab-more""""))
       .body(containsString("""href="/dashboard""""))
       .body(containsString("""href="/stats""""))
       .body(containsString("""href="/playlists/settings""""))
-      .body(containsString("""href="/playlists/checks""""))
       .body(containsString("""href="/following""""))
-      .body(containsString("""href="/catalog""""))
-      .body(containsString("""href="/playback""""))
+      .body(containsString("""href="/more""""))
   }
 
   @Test
-  fun `cross-page navigation is shown on the tools config page`() {
+  fun `tab bar is shown on the config page`() {
     given()
       .`when`()
       .get("/config")
       .then()
       .statusCode(200)
-      .body(containsString("""data-testid="nav-tiles""""))
-      .body(containsString("""data-testid="nav-tile-dashboard""""))
+      .body(containsString("""data-testid="tab-bar""""))
   }
 
   @Test
-  fun `cross-page navigation is shown on the health page`() {
+  fun `tab bar is shown on the health page`() {
     given()
       .`when`()
       .get("/health")
       .then()
       .statusCode(200)
-      .body(containsString("""data-testid="nav-tiles""""))
+      .body(containsString("""data-testid="tab-bar""""))
   }
 
   @Test
-  fun `cross-page navigation is shown on the release notes page`() {
+  fun `tab bar is shown on the release notes page`() {
     given()
       .`when`()
       .get("/docs/releasenotes/RELEASENOTES.md")
       .then()
       .statusCode(200)
-      .body(containsString("""data-testid="nav-tiles""""))
+      .body(containsString("""data-testid="tab-bar""""))
   }
 
   @Test
-  fun `cross-page navigation highlights the active tile via client-side pathname matching`() {
+  fun `tab bar highlights the active tab via client-side pathname matching`() {
     given()
       .`when`()
       .get("/dashboard")
       .then()
       .statusCode(200)
-      .body(containsString("""[data-testid="nav-tiles"] a[href]"""))
-      .body(containsString("nav-tile"))
+      .body(containsString(""".app-tabbar a[data-tab]"""))
   }
 
   @Test
-  fun `cross-page navigation tiles show icon only on smallest breakpoint and icon with text on larger ones`() {
+  fun `header and tab bar are opaque with overscroll cover`() {
     given()
       .`when`()
       .get("/dashboard")
       .then()
       .statusCode(200)
-      .body(containsString("nav-tile-icon"))
-      .body(containsString("d-inline-block d-sm-none d-md-inline-block"))
-      .body(containsString("nav-tile-label d-none d-sm-inline"))
+      .body(containsString("viewport-fit=cover"))
+      .body(containsString("overscroll-behavior-y: none"))
+      .body(containsString("box-shadow: 0 -100px 0 100px var(--color-bg-page)"))
+      .body(containsString("env(safe-area-inset-bottom)"))
+  }
+
+  @Test
+  fun `old playback page redirects to the playback history`() {
+    given()
+      .redirects().follow(false)
+      .`when`()
+      .get("/playback")
+      .then()
+      .statusCode(303)
+  }
+
+  @Test
+  fun `more page lists technical links and maintenance actions`() {
+    given()
+      .`when`()
+      .get("/more")
+      .then()
+      .statusCode(200)
+      .body(containsString("""data-testid="health-link""""))
+      .body(containsString("""data-testid="outbox-viewer-link""""))
+      .body(containsString("""data-testid="config-link""""))
+      .body(containsString("""data-testid="logout-link""""))
+      .body(containsString("""data-testid="language-toggle-button""""))
+      .body(containsString("wipe-catalog-modal"))
   }
 }
 
@@ -94,12 +114,12 @@ class NavPageTests {
 class NavPageUnauthenticatedTests {
 
   @Test
-  fun `login page does not display cross-page navigation`() {
+  fun `login page does not display the tab bar`() {
     given()
       .`when`()
       .get("/")
       .then()
       .statusCode(200)
-      .body(not(containsString("""data-testid="nav-tiles"""")))
+      .body(not(containsString("""data-testid="tab-bar"""")))
   }
 }

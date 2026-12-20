@@ -9,7 +9,6 @@ class PlaylistCheckDashboardDocument {
 
   @BsonId
   lateinit var id: String
-  lateinit var displayName: String
   lateinit var checks: List<PlaylistCheckDashboardEntryDocument>
   lateinit var playlistNameById: Map<String, String>
 }

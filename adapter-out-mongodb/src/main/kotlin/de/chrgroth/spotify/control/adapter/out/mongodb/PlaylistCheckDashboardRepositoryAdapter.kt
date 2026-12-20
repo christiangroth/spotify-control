@@ -30,7 +30,6 @@ class PlaylistCheckDashboardRepositoryAdapter(
   fun invalidateCache() = cache.invalidate()
 
   private fun PlaylistCheckDashboardDocument.toDomain() = PlaylistCheckDashboardSummary(
-    displayName = displayName,
     playlistNameById = playlistNameById,
     checks = checks.map { entry ->
       AppPlaylistCheck(
@@ -45,7 +44,6 @@ class PlaylistCheckDashboardRepositoryAdapter(
 
   private fun PlaylistCheckDashboardSummary.toDocument() = PlaylistCheckDashboardDocument().apply {
     id = SINGLETON_ID
-    displayName = this@toDocument.displayName
     playlistNameById = this@toDocument.playlistNameById
     checks = this@toDocument.checks.map { check ->
       PlaylistCheckDashboardEntryDocument().apply {

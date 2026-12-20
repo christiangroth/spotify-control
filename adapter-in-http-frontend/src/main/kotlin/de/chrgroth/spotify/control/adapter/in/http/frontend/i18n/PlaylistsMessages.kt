@@ -27,27 +27,6 @@ interface PlaylistsMessages {
   fun settingsEmptyState(): String
 
   @Message
-  fun settingsTableIndexHeader(): String
-
-  @Message
-  fun settingsTableSyncHeader(): String
-
-  @Message
-  fun settingsTableNameHeader(): String
-
-  @Message
-  fun settingsTableTracksHeader(): String
-
-  @Message
-  fun settingsTableArtistsHeader(): String
-
-  @Message
-  fun settingsTableLastSyncHeader(): String
-
-  @Message
-  fun settingsEmptyValuePlaceholder(): String
-
-  @Message
   fun settingsToggleSyncTooltip(): String
 
   @Message("Toggle sync status for {name}")
@@ -137,15 +116,6 @@ interface PlaylistsMessages {
   fun checksTriggerGroupSuccess(): String
 
   @Message
-  fun checksTablePlaylistHeader(): String
-
-  @Message
-  fun checksTableCheckedHeader(): String
-
-  @Message
-  fun checksTableViolationsHeader(): String
-
-  @Message
   fun checksNoViolationsPlaceholder(): String
 
   @Message("Show violations for {checkName} on {playlistName}")
@@ -154,21 +124,64 @@ interface PlaylistsMessages {
   @Message
   fun checksSelectAllButton(): String
 
-  @Message
-  fun checksSelectNoneButton(): String
-
   @Message("Toggle fix for {message}")
   fun checksToggleFixAriaLabel(message: String): String
-
-  @Message
-  fun checksCloseButton(): String
-
-  @Message
-  fun checksFixButton(): String
 
   @Message
   fun checksFixSuccess(): String
 
   @Message
   fun checksFixErrorPrefix(): String
+
+  // segmented control / mobile layout
+  @Message
+  fun segOverview(): String
+
+  @Message
+  fun segChecks(): String
+
+  @Message
+  fun segChallengers(): String
+
+  @Message
+  fun settingsRowSummary(tracks: String, artists: String): String
+
+  @Message
+  fun settingsLastSyncLabel(time: String): String
+
+  @Message
+  fun settingsCounts(active: String, inactive: String): String
+
+  @Message
+  fun settingsFilterActiveOnly(): String
+
+  @Message
+  fun settingsFilterShowAll(): String
+
+  @Message
+  fun settingsSyncEnabledLabel(): String
+
+  @Message
+  fun checksSummary(problems: String): String
+
+  @Message
+  fun checksShowAll(): String
+
+  @Message
+  fun checksShowProblemsOnly(): String
+
+  @Message
+  fun checksAllOk(): String
+
+  @Message
+  fun checksViolationCount(count: String): String
+
+  @Message
+  fun checksSelectedCount(count: String): String
+
+  @Message
+  fun checksApplyFix(): String
+
+  @Message
+  fun checksCancelSelection(): String
 }

@@ -138,6 +138,23 @@ class SingularityServiceTests {
   }
 
   @Test
+  fun `countChallengerGroups counts artists with staged challengers without track or artist lookups`() {
+    every { currentUserResolver.userId() } returns userId
+    mockPlaylists(
+      endTracks = listOf(buildPlaylistTrack("current-1", "artist-1")),
+      stagingTracks = listOf(
+        buildPlaylistTrack("challenger-1", "artist-1"),
+        buildPlaylistTrack("challenger-2", "artist-1"),
+        buildPlaylistTrack("unrelated-1", "artist-2"),
+      ),
+    )
+
+    assertThat(service.countChallengerGroups()).isEqualTo(1)
+    verify(exactly = 0) { appTrackRepository.findByTrackIds(any()) }
+    verify(exactly = 0) { appArtistRepository.findByArtistIds(any()) }
+  }
+
+  @Test
   fun `getChallengerGroups only includes staged tracks whose artist already has a current track`() {
     every { currentUserResolver.userId() } returns userId
     mockPlaylists(

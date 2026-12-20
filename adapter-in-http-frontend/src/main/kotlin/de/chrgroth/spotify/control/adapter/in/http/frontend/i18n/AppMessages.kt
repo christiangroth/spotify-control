@@ -28,18 +28,43 @@ interface AppMessages {
   @Message
   fun commonRequestFailed(): String
 
+  // more page
+  @Message
+  fun moreLanguageLabel(): String
+
+  @Message
+  fun moreReleaseNotesLabel(): String
+
+  @Message
+  fun moreSystemHeading(): String
+
+  @Message
+  fun moreExternalHeading(): String
+
+  @Message
+  fun moreMaintenanceHeading(): String
+
   // layout / navbar
   @Message
-  fun layoutLogoAlt(): String
+  fun layoutTabHomeLabel(): String
+
+  @Message
+  fun layoutTabStatsLabel(): String
+
+  @Message
+  fun layoutTabPlaylistsLabel(): String
+
+  @Message
+  fun layoutTabArtistsLabel(): String
+
+  @Message
+  fun layoutTabMoreLabel(): String
 
   @Message
   fun layoutOutboxStatusLabel(): String
 
   @Message
   fun layoutPlaybackStatusLabel(): String
-
-  @Message
-  fun layoutTechnicalMenuLabel(): String
 
   @Message
   fun layoutNavHealthLabel(): String
@@ -87,30 +112,6 @@ interface AppMessages {
   fun layoutNavSpotifyApiLabel(): String
 
   // page nav tiles
-  @Message
-  fun layoutNavTileDashboardLabel(): String
-
-  @Message
-  fun layoutNavTileStatsLabel(): String
-
-  @Message
-  fun layoutNavTilePlaylistsLabel(): String
-
-  @Message
-  fun layoutNavTileChecksLabel(): String
-
-  @Message
-  fun layoutNavTileChallengersLabel(): String
-
-  @Message
-  fun layoutNavTileFollowingLabel(): String
-
-  @Message
-  fun layoutNavTileCatalogLabel(): String
-
-  @Message
-  fun layoutNavTilePlaybackLabel(): String
-
   @Message("{count} artist(s) awaiting sync decision")
   fun layoutCatalogBadgeTooltip(count: String): String
 

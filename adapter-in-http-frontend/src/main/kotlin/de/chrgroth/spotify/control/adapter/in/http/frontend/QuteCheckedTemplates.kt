@@ -1,6 +1,7 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
 import de.chrgroth.spotify.control.domain.model.DashboardStats
+import de.chrgroth.spotify.control.domain.model.playback.aggregation.PlaybackAggregation
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
@@ -27,6 +28,9 @@ import kotlinx.datetime.LocalDate
 // their own @CheckedTemplate class with a matching basePath, since basePath applies to the whole class.
 @CheckedTemplate
 object Templates {
+
+  @JvmStatic
+  external fun more(): TemplateInstance
 
   @JvmStatic
   external fun health(stats: HealthStats): TemplateInstance
@@ -56,16 +60,13 @@ object Templates {
   external fun `health$snippet_navbar_playback_status`(stats: HealthStats): TemplateInstance
 
   @JvmStatic
-  external fun dashboard(displayName: String, stats: DashboardStats): TemplateInstance
+  external fun dashboard(displayName: String, stats: DashboardStats, weekly: PlaybackAggregation?): TemplateInstance
 
   @JvmStatic
   external fun `dashboard$snippet_playback_histogram`(stats: DashboardStats): TemplateInstance
 
   @JvmStatic
   external fun `dashboard$snippet_recently_played`(stats: DashboardStats): TemplateInstance
-
-  @JvmStatic
-  external fun `dashboard$snippet_listening_stats`(stats: DashboardStats): TemplateInstance
 
   @JvmStatic
   external fun catalog(
@@ -125,13 +126,10 @@ object Templates {
   external fun `playback-event-viewer`(result: PlaybackEventViewerResult, prevDate: LocalDate, nextDate: LocalDate, today: LocalDate): TemplateInstance
 
   @JvmStatic
-  external fun playback(displayName: String, stats: DashboardStats, eventsDate: LocalDate?): TemplateInstance
+  external fun `playlist-checks`(groups: List<PlaylistChecksResource.PlaylistCheckGroup>): TemplateInstance
 
   @JvmStatic
-  external fun `playlist-checks`(displayName: String, groups: List<PlaylistChecksResource.PlaylistCheckGroup>): TemplateInstance
-
-  @JvmStatic
-  external fun `singularity-challengers`(displayName: String, groups: List<SingularityChallengerGroup>): TemplateInstance
+  external fun `singularity-challengers`(groups: List<SingularityChallengerGroup>): TemplateInstance
 
   @JvmStatic
   external fun `singularity-artists`(artists: List<SingularityArtistReview>): TemplateInstance
@@ -165,7 +163,7 @@ object Templates {
 object SettingsTemplates {
 
   @JvmStatic
-  external fun playlist(displayName: String, rows: List<PlaylistsResource.PlaylistRow>): TemplateInstance
+  external fun playlist(rows: List<PlaylistsResource.PlaylistRow>): TemplateInstance
 
   @JvmStatic
   external fun `follow-suggestions`(

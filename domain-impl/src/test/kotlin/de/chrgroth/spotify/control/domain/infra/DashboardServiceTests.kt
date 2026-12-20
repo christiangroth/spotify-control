@@ -10,7 +10,6 @@ import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
-import de.chrgroth.spotify.control.domain.model.playback.aggregation.AggregationRankEntry
 import de.chrgroth.spotify.control.domain.model.playback.aggregation.DailyPlaybackSummary
 import de.chrgroth.spotify.control.domain.model.user.UserId
 import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
@@ -63,7 +62,6 @@ class DashboardServiceTests {
     managedExecutor,
     dashboardViewRepository,
     recentlyPlayedLimit = 5,
-    topEntriesLimit = 3,
   )
 
   // getStats() now reads the precomputed read model (ADR-0014); this rebuilds it and returns what
@@ -94,8 +92,6 @@ class DashboardServiceTests {
     periodStart = date,
     totalPlaybackSeconds = 0L,
     eventCount = 0L,
-    artistEntries = emptyList(),
-    trackEntries = emptyList(),
   )
 
   private fun setupCommonMocks() {
@@ -108,157 +104,8 @@ class DashboardServiceTests {
     every { playlistCheckRepository.countSucceeded() } returns 0L
     every { catalogBrowser.getCatalogStats() } returns CatalogStats(0, 0, 0)
     every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
-    every { appTrackRepository.findAlbumIdsByTrackIds(any()) } returns emptyMap()
     every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
     every { appArtistRepository.findByArtistIds(any()) } returns emptyList()
-  }
-
-  @Test
-  fun `listening stats exclude items without tracked duration`() {
-    setupCommonMocks()
-
-    val summary = emptySummary().copy(
-      totalPlaybackSeconds = 180L,
-      trackEntries = listOf(AggregationRankEntry(id = "track-1", name = "Track One", totalSeconds = 180L)),
-      artistEntries = listOf(AggregationRankEntry(id = "artist-1", name = "Artist One", totalSeconds = 180L)),
-    )
-    every { aggregationRepository.findDailySummaryByPeriodRange(any(), any()) } returns listOf(summary)
-    every { appTrackRepository.findAlbumIdsByTrackIds(setOf(TrackId("track-1"))) } returns mapOf(TrackId("track-1") to AlbumId("album-1"))
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("track-1"))) } returns listOf(track1)
-    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns listOf(artist1)
-    every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
-
-    val stats = buildStats()
-
-    // 180 seconds = 3 minutes
-    assertThat(stats.listeningStats.listenedMinutesLast30Days).isEqualTo(3L)
-  }
-
-  @Test
-  fun `listening stats are zero when aggregations have no track entries`() {
-    setupCommonMocks()
-
-    val stats = buildStats()
-
-    assertThat(stats.listeningStats.listenedMinutesLast30Days).isEqualTo(0L)
-    assertThat(stats.listeningStats.topTracksLast30Days).isEmpty()
-    assertThat(stats.listeningStats.topArtistsLast30Days).isEmpty()
-    assertThat(stats.listeningStats.topAlbumsLast30Days).isEmpty()
-  }
-
-  @Test
-  fun `listening stats aggregate play durations across multiple aggregation days`() {
-    setupCommonMocks()
-
-    val track2 = AppTrack(
-      id = TrackId("track-2"), title = "Track Two",
-      artistId = ArtistId("artist-1"), durationMs = 240_000L,
-      lastSync = syncTimestamp,
-    )
-    val summary1 = emptySummary(LocalDate(2024, 1, 14)).copy(
-      totalPlaybackSeconds = 120L,
-      trackEntries = listOf(AggregationRankEntry(id = "track-1", name = "Track One", totalSeconds = 120L)),
-      artistEntries = listOf(AggregationRankEntry(id = "artist-1", name = "Artist One", totalSeconds = 120L)),
-    )
-    val summary2 = emptySummary(LocalDate(2024, 1, 15)).copy(
-      totalPlaybackSeconds = 180L,
-      trackEntries = listOf(AggregationRankEntry(id = "track-2", name = "Track Two", totalSeconds = 180L)),
-      artistEntries = listOf(AggregationRankEntry(id = "artist-1", name = "Artist One", totalSeconds = 180L)),
-    )
-    every { aggregationRepository.findDailySummaryByPeriodRange(any(), any()) } returns listOf(summary1, summary2)
-    every { appTrackRepository.findAlbumIdsByTrackIds(setOf(TrackId("track-1"), TrackId("track-2"))) } returns
-      mapOf(TrackId("track-1") to AlbumId("album-1"), TrackId("track-2") to null)
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("track-1"), TrackId("track-2"))) } returns listOf(track1, track2)
-    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns listOf(artist1)
-    every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
-
-    val stats = buildStats()
-
-    // track-1: 120s, track-2: 180s → total 300s = 5 minutes
-    assertThat(stats.listeningStats.listenedMinutesLast30Days).isEqualTo(5L)
-    assertThat(stats.listeningStats.topTracksLast30Days).hasSize(2)
-    assertThat(stats.listeningStats.topTracksLast30Days[0].artistName).isEqualTo("Artist One")
-    assertThat(stats.listeningStats.topTracksLast30Days[0].trackDurationMs).isEqualTo(240_000L)
-  }
-
-  @Test
-  fun `listening stats compute top albums by aggregating track play times per album`() {
-    setupCommonMocks()
-
-    val album1 = AppAlbum(id = AlbumId("album-1"), title = "Album One", artistName = "Artist One", lastSync = syncTimestamp)
-    val album2 = AppAlbum(id = AlbumId("album-2"), title = "Album Two", artistName = "Artist One", lastSync = syncTimestamp)
-    val track2 = AppTrack(
-      id = TrackId("track-2"), title = "Track Two",
-      artistId = ArtistId("artist-1"), durationMs = 120_000L,
-      albumId = AlbumId("album-2"), lastSync = syncTimestamp,
-    )
-    val summary = emptySummary().copy(
-      totalPlaybackSeconds = 480L,
-      trackEntries = listOf(
-        AggregationRankEntry(id = "track-1", name = "Track One", totalSeconds = 300L),
-        AggregationRankEntry(id = "track-2", name = "Track Two", totalSeconds = 180L),
-      ),
-      artistEntries = listOf(AggregationRankEntry(id = "artist-1", name = "Artist One", totalSeconds = 480L)),
-    )
-    every { aggregationRepository.findDailySummaryByPeriodRange(any(), any()) } returns listOf(summary)
-    every { appTrackRepository.findAlbumIdsByTrackIds(any()) } returns
-      mapOf(TrackId("track-1") to AlbumId("album-1"), TrackId("track-2") to AlbumId("album-2"))
-    every { appTrackRepository.findByTrackIds(any()) } returns listOf(track1, track2)
-    every { appArtistRepository.findByArtistIds(any()) } returns listOf(artist1)
-    every { appAlbumRepository.findByAlbumIds(any()) } returns listOf(album1, album2)
-
-    val stats = buildStats()
-
-    assertThat(stats.listeningStats.topAlbumsLast30Days).hasSize(2)
-    assertThat(stats.listeningStats.topAlbumsLast30Days[0].name).isEqualTo("Album One")
-    assertThat(stats.listeningStats.topAlbumsLast30Days[0].totalMinutes).isEqualTo(5L)
-    assertThat(stats.listeningStats.topAlbumsLast30Days[0].artistName).isEqualTo("Artist One")
-    assertThat(stats.listeningStats.topAlbumsLast30Days[1].name).isEqualTo("Album Two")
-    assertThat(stats.listeningStats.topAlbumsLast30Days[1].totalMinutes).isEqualTo(3L)
-    assertThat(stats.listeningStats.topTracksLast30Days[0].albumName).isEqualTo("Album One")
-    assertThat(stats.listeningStats.topTracksLast30Days[0].artistName).isEqualTo("Artist One")
-  }
-
-  @Test
-  fun `listening stats only fetch full track details for the top-N tracks`() {
-    setupCommonMocks()
-
-    val track2 = AppTrack(
-      id = TrackId("track-2"), title = "Track Two",
-      artistId = ArtistId("artist-1"), durationMs = 120_000L,
-      lastSync = syncTimestamp,
-    )
-    val track3 = AppTrack(
-      id = TrackId("track-3"), title = "Track Three",
-      artistId = ArtistId("artist-1"), durationMs = 90_000L,
-      lastSync = syncTimestamp,
-    )
-    val track4 = AppTrack(
-      id = TrackId("track-4"), title = "Track Four",
-      artistId = ArtistId("artist-1"), durationMs = 60_000L,
-      lastSync = syncTimestamp,
-    )
-    val summary = emptySummary().copy(
-      totalPlaybackSeconds = 600L,
-      trackEntries = listOf(
-        AggregationRankEntry(id = "track-1", name = "Track One", totalSeconds = 300L),
-        AggregationRankEntry(id = "track-2", name = "Track Two", totalSeconds = 150L),
-        AggregationRankEntry(id = "track-3", name = "Track Three", totalSeconds = 100L),
-        AggregationRankEntry(id = "track-4", name = "Track Four", totalSeconds = 50L),
-      ),
-    )
-    every { aggregationRepository.findDailySummaryByPeriodRange(any(), any()) } returns listOf(summary)
-    val allTrackIds = setOf(TrackId("track-1"), TrackId("track-2"), TrackId("track-3"), TrackId("track-4"))
-    every { appTrackRepository.findAlbumIdsByTrackIds(allTrackIds) } returns emptyMap()
-    val topTrackIds = setOf(TrackId("track-1"), TrackId("track-2"), TrackId("track-3"))
-    every { appTrackRepository.findByTrackIds(topTrackIds) } returns listOf(track1, track2, track3)
-
-    val stats = buildStats()
-
-    assertThat(stats.listeningStats.topTracksLast30Days).hasSize(3)
-    verify { appTrackRepository.findAlbumIdsByTrackIds(allTrackIds) }
-    verify { appTrackRepository.findByTrackIds(topTrackIds) }
-    verify(exactly = 0) { appTrackRepository.findByTrackIds(match { it.contains(track4.id) }) }
   }
 
   @Test
@@ -272,7 +119,6 @@ class DashboardServiceTests {
     every { catalogBrowser.getCatalogStats() } returns CatalogStats(0, 0, 0)
     every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
     every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
-    every { appTrackRepository.findAlbumIdsByTrackIds(any()) } returns emptyMap()
     every { appArtistRepository.findByArtistIds(any()) } returns emptyList()
 
     val playbackItem = AppPlaybackItem(
@@ -428,25 +274,6 @@ class DashboardServiceTests {
     assertThat(stats.recentlyPlayedTracks).isEmpty()
     verify(exactly = 0) { aggregationRepository.findDailySummaryByPeriodRange(any(), any()) }
     verify(exactly = 0) { aggregationRepository.sumEventCount() }
-    verify(exactly = 0) { playlistRepository.findAll() }
-    verify(exactly = 0) { playlistCheckRepository.countAll() }
-    verify(exactly = 0) { catalogBrowser.getCatalogStats() }
-  }
-
-  @Test
-  fun `getListeningStats only queries aggregation and catalog repositories for stats`() {
-    every { currentUserResolver.userId() } returns userId
-    every { aggregationRepository.findDailySummaryByPeriodRange(any(), any()) } returns emptyList()
-    every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
-    every { appTrackRepository.findAlbumIdsByTrackIds(any()) } returns emptyMap()
-    every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
-    every { appArtistRepository.findByArtistIds(any()) } returns emptyList()
-
-    val stats = adapter.getListeningStats()
-
-    assertThat(stats.listeningStats.listenedMinutesLast30Days).isEqualTo(0L)
-    verify(exactly = 0) { aggregationRepository.sumEventCount() }
-    verify(exactly = 0) { appPlaybackRepository.findRecentlyPlayed(any()) }
     verify(exactly = 0) { playlistRepository.findAll() }
     verify(exactly = 0) { playlistCheckRepository.countAll() }
     verify(exactly = 0) { catalogBrowser.getCatalogStats() }

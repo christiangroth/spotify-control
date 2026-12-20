@@ -1,11 +1,9 @@
 {#include layout.html}
     {#title}{msg:commonAppName()} – {following:title()}{/title}
+    {#pageTitle}{following:segArtistsTitle()}{/pageTitle}
+    {#pageSegments}{#artist-segments active='following' _unisolated /}{/pageSegments}
     {#content}
     <div class="app-page-container py-4 px-3 px-md-4">
-        <div class="d-flex align-items-center mb-2 gap-3">
-            <h1 class="fs-4 fw-semibold mb-0">{following:title()}</h1>
-            <a href="/following/suggestions" class="btn btn-outline-secondary btn-sm">{following:suggestionsLinkLabel()}</a>
-        </div>
         <p class="text-secondary small mb-4">
             {#if overview.lastSyncedAt}
             {following:lastSyncLabel(overview.lastSyncedAt.formattedShort)}

@@ -7,9 +7,7 @@ import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.model.playback.DayCount
-import de.chrgroth.spotify.control.domain.model.playback.ListeningStats
 import de.chrgroth.spotify.control.domain.model.playback.RecentlyPlayedItem
-import de.chrgroth.spotify.control.domain.model.playback.TopEntry
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckStats
 import de.chrgroth.spotify.control.domain.port.out.readmodel.DashboardViewRepositoryPort
 import jakarta.enterprise.context.ApplicationScoped
@@ -68,12 +66,6 @@ class DashboardViewRepositoryAdapter(
         durationSeconds = entry.durationSeconds,
       )
     },
-    listeningStats = ListeningStats(
-      listenedMinutesLast30Days = listeningStats.listenedMinutesLast30Days,
-      topTracksLast30Days = listeningStats.topTracksLast30Days.map { it.toDomain() },
-      topArtistsLast30Days = listeningStats.topArtistsLast30Days.map { it.toDomain() },
-      topAlbumsLast30Days = listeningStats.topAlbumsLast30Days.map { it.toDomain() },
-    ),
     catalogStats = CatalogStats(
       artistCount = catalogStats.artistCount,
       albumCount = catalogStats.albumCount,
@@ -81,15 +73,6 @@ class DashboardViewRepositoryAdapter(
       undecidedArtistCount = catalogStats.undecidedArtistCount,
       shallowArtistCount = catalogStats.shallowArtistCount,
     ),
-  )
-
-  private fun TopEntryDocument.toDomain() = TopEntry(
-    name = name,
-    totalMinutes = totalMinutes,
-    imageLink = imageLink,
-    artistName = artistName,
-    albumName = albumName,
-    trackDurationMs = trackDurationMs,
   )
 
   private fun DashboardStats.toDocument() = DashboardViewDocument().apply {
@@ -125,12 +108,6 @@ class DashboardViewRepositoryAdapter(
         durationSeconds = entry.durationSeconds
       }
     }
-    listeningStats = ListeningStatsDocument().apply {
-      listenedMinutesLast30Days = this@toDocument.listeningStats.listenedMinutesLast30Days
-      topTracksLast30Days = this@toDocument.listeningStats.topTracksLast30Days.map { it.toDocument() }
-      topArtistsLast30Days = this@toDocument.listeningStats.topArtistsLast30Days.map { it.toDocument() }
-      topAlbumsLast30Days = this@toDocument.listeningStats.topAlbumsLast30Days.map { it.toDocument() }
-    }
     catalogStats = CatalogStatsDocument().apply {
       artistCount = this@toDocument.catalogStats.artistCount
       albumCount = this@toDocument.catalogStats.albumCount
@@ -138,14 +115,5 @@ class DashboardViewRepositoryAdapter(
       undecidedArtistCount = this@toDocument.catalogStats.undecidedArtistCount
       shallowArtistCount = this@toDocument.catalogStats.shallowArtistCount
     }
-  }
-
-  private fun TopEntry.toDocument() = TopEntryDocument().apply {
-    name = this@toDocument.name
-    totalMinutes = this@toDocument.totalMinutes
-    imageLink = this@toDocument.imageLink
-    artistName = this@toDocument.artistName
-    albumName = this@toDocument.albumName
-    trackDurationMs = this@toDocument.trackDurationMs
   }
 }

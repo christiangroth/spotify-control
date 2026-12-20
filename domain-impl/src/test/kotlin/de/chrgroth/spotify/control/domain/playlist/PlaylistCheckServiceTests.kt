@@ -16,7 +16,6 @@ import de.chrgroth.spotify.control.domain.model.playlist.PlaylistId
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistTrack
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.model.user.AccessToken
-import de.chrgroth.spotify.control.domain.model.user.User
 import de.chrgroth.spotify.control.domain.model.user.UserId
 import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
 import de.chrgroth.spotify.control.domain.port.out.playlist.AppPlaylistCheckRepositoryPort
@@ -26,7 +25,6 @@ import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistCheckNotific
 import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.readmodel.PlaylistCheckDashboardRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.user.SpotifyAccessTokenPort
-import de.chrgroth.spotify.control.domain.port.out.user.UserRepositoryPort
 import de.chrgroth.spotify.control.domain.user.CurrentUserResolver
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
@@ -50,7 +48,6 @@ class PlaylistCheckServiceTests {
   private val playlistCheckRepository: AppPlaylistCheckRepositoryPort = mockk()
   private val dashboardRefresh: DashboardRefreshPort = mockk()
   private val notification: PlaylistCheckNotificationPort = mockk()
-  private val userRepository: UserRepositoryPort = mockk()
   private val currentUserResolver: CurrentUserResolver = mockk()
   private val spotifyAccessToken: SpotifyAccessTokenPort = mockk()
   private val outboxPort: OutboxPort = mockk()
@@ -66,7 +63,6 @@ class PlaylistCheckServiceTests {
     checkRunners,
     playlistRepository,
     playlistCheckRepository,
-    userRepository,
     currentUserResolver,
     dashboardRefresh,
     notification,
@@ -144,7 +140,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns null
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -167,7 +162,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns null
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -195,7 +189,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns previousCheck
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -223,7 +216,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns previousCheck
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -249,7 +241,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns previousCheck
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -273,7 +264,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns previousCheck
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -304,7 +294,6 @@ class PlaylistCheckServiceTests {
     every { playlistRepository.findByPlaylistId(playlistId) } returns playlist
     every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo())
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
@@ -319,7 +308,6 @@ class PlaylistCheckServiceTests {
   fun `getCheckDashboard returns read model summary enriched with live display names and metadata`() {
     val check = buildCheck(succeeded = true)
     val summary = PlaylistCheckDashboardSummary(
-      displayName = "John Doe",
       checks = listOf(check),
       playlistNameById = mapOf(playlistId to "Playlist $playlistId"),
     )
@@ -331,12 +319,10 @@ class PlaylistCheckServiceTests {
 
     val dashboard = adapter.getCheckDashboard()
 
-    assertThat(dashboard.displayName).isEqualTo("John Doe")
     assertThat(dashboard.checks).containsExactly(check)
     assertThat(dashboard.playlistNameById).containsEntry(playlistId, "Playlist $playlistId")
     assertThat(dashboard.displayNames).containsEntry(checkId, "Test Check")
     assertThat(dashboard.fixableCheckIds).containsExactly(checkId)
-    verify(exactly = 0) { userRepository.get() }
     verify(exactly = 0) { playlistCheckRepository.findAll() }
   }
 
@@ -347,24 +333,14 @@ class PlaylistCheckServiceTests {
 
     val dashboard = adapter.getCheckDashboard()
 
-    assertThat(dashboard.displayName).isEqualTo("")
     assertThat(dashboard.checks).isEmpty()
     assertThat(dashboard.playlistNameById).isEmpty()
   }
 
   @Test
-  fun `rebuildCheckDashboard persists display name, playlist names and checks from underlying repositories`() {
-    val user = User(
-      spotifyUserId = userId,
-      displayName = "John Doe",
-      encryptedAccessToken = "",
-      encryptedRefreshToken = "",
-      tokenExpiresAt = Clock.System.now(),
-      lastLoginAt = Clock.System.now(),
-    )
+  fun `rebuildCheckDashboard persists playlist names and checks from underlying repositories`() {
     val check = buildCheck(succeeded = true)
     val playlistInfo = buildPlaylistInfo()
-    every { userRepository.get() } returns user
     every { playlistRepository.findAll() } returns listOf(playlistInfo)
     every { playlistCheckRepository.findAll() } returns listOf(check)
     every { playlistCheckDashboardRepository.save(any()) } just runs
@@ -375,7 +351,6 @@ class PlaylistCheckServiceTests {
     verify(exactly = 1) {
       playlistCheckDashboardRepository.save(
         PlaylistCheckDashboardSummary(
-          displayName = "John Doe",
           checks = listOf(check),
           playlistNameById = mapOf(playlistId to "Playlist $playlistId"),
         ),
@@ -385,14 +360,6 @@ class PlaylistCheckServiceTests {
 
   @Test
   fun `rebuildCheckDashboard updates the in-memory pendingAlbumUpgradeCount from the freshly built checks`() {
-    val user = User(
-      spotifyUserId = userId,
-      displayName = "John Doe",
-      encryptedAccessToken = "",
-      encryptedRefreshToken = "",
-      tokenExpiresAt = Clock.System.now(),
-      lastLoginAt = Clock.System.now(),
-    )
     val albumUpgradeCheck = AppPlaylistCheck(
       checkId = "$playlistId:track-from-latest-release",
       playlistId = PlaylistId(playlistId),
@@ -401,7 +368,6 @@ class PlaylistCheckServiceTests {
       violations = listOf(PlaylistCheckViolation("v", "v")),
     )
     val otherCheck = buildCheck(succeeded = false, violations = listOf(PlaylistCheckViolation("v", "v")))
-    every { userRepository.get() } returns user
     every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo())
     every { playlistCheckRepository.findAll() } returns listOf(albumUpgradeCheck, otherCheck)
     every { playlistCheckDashboardRepository.save(any()) } just runs
@@ -411,25 +377,6 @@ class PlaylistCheckServiceTests {
     adapter.rebuildCheckDashboard()
 
     assertThat(adapter.pendingAlbumUpgradeCount()).isEqualTo(1)
-  }
-
-  @Test
-  fun `rebuildCheckDashboard falls back to empty display name when no user exists`() {
-    val check = buildCheck(succeeded = true)
-    val playlistInfo = buildPlaylistInfo()
-    every { userRepository.get() } returns null
-    every { playlistRepository.findAll() } returns listOf(playlistInfo)
-    every { playlistCheckRepository.findAll() } returns listOf(check)
-    every { playlistCheckDashboardRepository.save(any()) } just runs
-    every { outboxPort.enqueue(any()) } just runs
-
-    adapter.rebuildCheckDashboard()
-
-    verify(exactly = 1) {
-      playlistCheckDashboardRepository.save(
-        match { it.displayName == "" && it.checks == listOf(check) },
-      )
-    }
   }
 
   @Test
@@ -445,7 +392,6 @@ class PlaylistCheckServiceTests {
   @Test
   fun `handle RebuildPlaylistChecksDashboard rebuilds the dashboard for the current user`() {
     every { currentUserResolver.userId() } returns userId
-    every { userRepository.get() } returns null
     every { playlistRepository.findAll() } returns emptyList()
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
@@ -643,7 +589,6 @@ class PlaylistCheckServiceTests {
     every { playlistCheckRepository.findByCheckId(fullCheckId) } returns null
     every { playlistCheckRepository.save(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
-    every { userRepository.get() } returns null
     every { playlistCheckRepository.findAll() } returns emptyList()
     every { playlistCheckDashboardRepository.save(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
