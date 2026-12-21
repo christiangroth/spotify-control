@@ -39,7 +39,8 @@ object WebPushCrypto {
   private const val RECORD_SIZE = 4096
   private const val LAST_RECORD_DELIMITER: Byte = 0x02
 
-  private val random = SecureRandom()
+  // lazy so the SecureRandom is not created during build-time class initialization and baked into the native image heap
+  private val random: SecureRandom by lazy { SecureRandom() }
   private val base64UrlEncoder = Base64.getUrlEncoder().withoutPadding()
 
   private val curveParams: ECParameterSpec by lazy {
