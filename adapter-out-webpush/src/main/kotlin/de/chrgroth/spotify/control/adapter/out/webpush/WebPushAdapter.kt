@@ -86,7 +86,7 @@ class WebPushAdapter(
     private val httpClient: Lazy<HttpClient> = lazy { HttpClient.newBuilder().connectTimeout(REQUEST_TIMEOUT).build() }
 
     internal fun payload(message: PushMessage): String = with(WebPushCrypto) {
-      """{"title":${jsonString(message.title)},"body":${jsonString(message.body)},"link":${jsonString(message.link)},""" +
+      """{"id":${jsonString(message.notificationId)},"title":${jsonString(message.title)},"body":${jsonString(message.body)},"link":${jsonString(message.link)},""" +
         """"tag":${jsonString(message.tag)},"unreadCount":${message.unreadCount}}"""
     }
 

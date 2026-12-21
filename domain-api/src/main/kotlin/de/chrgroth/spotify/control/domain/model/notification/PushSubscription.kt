@@ -27,6 +27,7 @@ data class StoredVapidKeys(
 )
 
 data class PushMessage(
+  val notificationId: String,
   val title: String,
   val body: String,
   val link: String,

@@ -3,6 +3,7 @@ package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 import de.chrgroth.spotify.control.adapter.`in`.http.frontend.i18n.Language
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogBrowserPort
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.FollowSuggestionsPort
+import de.chrgroth.spotify.control.domain.port.`in`.notification.NotificationPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.SingularityPort
 import io.quarkus.qute.EngineBuilder
@@ -19,6 +20,7 @@ class AppTemplateGlobals(
   private val followSuggestions: FollowSuggestionsPort,
   private val playlistChecks: PlaylistCheckPort,
   private val singularity: SingularityPort,
+  private val notifications: NotificationPort,
 ) {
 
   @field:ConfigProperty(name = "quarkus.application.version")
@@ -40,6 +42,8 @@ class AppTemplateGlobals(
       instance.computedData("undecidedArtistCount") { catalogBrowser.getCatalogStats().undecidedArtistCount }
       instance.computedData("followSuggestionCount") { followSuggestions.getFollowSuggestionsView().let { it.followCandidates.size + it.unfollowCandidates.size } }
       // Only referenced by the Playlists segmented control (one read per page view), never by the shell.
+      // Header bell of the shell.
+      instance.computedData("unreadNotificationCount") { notifications.countUnread() }
       instance.computedData("openCheckCount") { playlistChecks.getCheckDashboard().checks.count { it.violations.isNotEmpty() } }
       instance.computedData("openChallengerCount") { singularity.countChallengerGroups() }
       val language = currentLanguage()

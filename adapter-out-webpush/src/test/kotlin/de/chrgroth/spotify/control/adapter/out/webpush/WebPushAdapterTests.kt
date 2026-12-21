@@ -14,9 +14,9 @@ class WebPushAdapterTests {
 
   @Test
   fun `payload is valid json with escaped content`() {
-    val payload = WebPushAdapter.payload(PushMessage("Say \"hi\"", "line1\nline2", "/stats", "weekly_digest", 3))
+    val payload = WebPushAdapter.payload(PushMessage("n-1", "Say \"hi\"", "line1\nline2", "/stats", "weekly_digest", 3))
 
-    assertThat(payload).isEqualTo("""{"title":"Say \"hi\"","body":"line1\nline2","link":"/stats","tag":"weekly_digest","unreadCount":3}""")
+    assertThat(payload).isEqualTo("""{"id":"n-1","title":"Say \"hi\"","body":"line1\nline2","link":"/stats","tag":"weekly_digest","unreadCount":3}""")
   }
 
   @Test

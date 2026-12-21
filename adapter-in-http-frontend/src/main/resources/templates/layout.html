@@ -88,6 +88,8 @@
             color: var(--color-text-muted);
             line-height: 1;
         }
+        .app-bell { position: relative; text-decoration: none; margin-left: auto; margin-right: 8px; padding: 4px 10px; }
+        .app-bell .app-badge { position: absolute; top: -6px; right: -8px; font-size: 10px; padding: 0 5px; }
         .app-status-pill i {
             font-size: 16px;
             color: #888888;
@@ -541,6 +543,10 @@
     <header class="app-header" data-testid="app-header">
         <div class="app-header-row">
             <h1 class="app-header-title">{#insert pageTitle}{msg:commonAppName()}{/insert}</h1>
+            <a href="/notifications" id="navbar-notifications" class="app-status-pill app-bell" aria-label="{notifications:notificationsBellLabel()}" title="{notifications:notificationsBellLabel()}" data-testid="navbar-notifications">
+                <i class="bi bi-bell"></i>
+                <span id="navbar-notifications-badge" class="app-badge red{#if unreadNotificationCount == 0} d-none{/if}" data-count="{unreadNotificationCount}" data-testid="navbar-notifications-badge">{unreadNotificationCount}</span>
+            </a>
             <div id="navbar-health-indicators" class="position-relative">
                 <button type="button" id="navbar-outbox-icon" class="app-status-pill" aria-label="{msg:layoutOutboxStatusLabel()}" title="{msg:layoutOutboxStatusLabel()}" data-testid="navbar-outbox-icon">
                     <i class="bi bi-inbox" id="navbar-outbox-svg"></i>
@@ -666,12 +672,36 @@
                 refreshOutboxPopupContent();
             }
 
+            var notificationBadge = document.getElementById('navbar-notifications-badge');
+
+            function showNotificationCount(count) {
+                if (notificationBadge) {
+                    notificationBadge.textContent = count;
+                    notificationBadge.classList.toggle('d-none', count === 0);
+                }
+                // app icon badge of the installed home screen app
+                if ('setAppBadge' in navigator) {
+                    (count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(function () {});
+                }
+            }
+
+            function refreshNotificationBadge() {
+                fetch('/notifications/unread-count')
+                    .then(function (response) { return response.ok ? response.json() : null; })
+                    .then(function (data) { if (data) showNotificationCount(data.count); })
+                    .catch(function () {});
+            }
+
+            if (notificationBadge) showNotificationCount(parseInt(notificationBadge.dataset.count, 10) || 0);
+
             connectSse('/health/events', function (event) {
                 if (event.data === 'refresh-outbox-partitions') {
                     updateNavbarOutboxStatus();
                     refreshOutboxPopupContent();
                 } else if (event.data === 'refresh-playback-state') {
                     updateNavbarPlaybackStatus();
+                } else if (event.data === 'refresh-notifications') {
+                    refreshNotificationBadge();
                 }
             }, function () {
                 updateNavbarOutboxStatus();

@@ -61,7 +61,10 @@ so only the browser is genuinely bidirectional:
   <dd><strong>Bidirectional.</strong> Web UI for dashboard, settings, and documentation; the browser sends requests, and the server also pushes live updates to it via Server-Sent Events.</dd>
 
   <dt>Slack</dt>
-  <dd><strong>Outbound.</strong> System, catalog and playlist-check notifications via incoming webhook.</dd>
+  <dd><strong>Outbound.</strong> System notifications (startup/shutdown, outbox partitions, failed tasks) via incoming webhook.</dd>
+
+  <dt>Web Push services</dt>
+  <dd><strong>Outbound.</strong> User notifications (playlist checks, sync failures, invalid login, weekly digest) as encrypted Web Push messages to the push service of each subscribed browser / home screen app (e.g. Apple, Google, Mozilla).</dd>
 </dl>
 
 ## Technical Context
@@ -90,6 +93,9 @@ mechanisms that connect them to the domain:
 
   <dt>Slack</dt>
   <dd>REST POST via <code>adapter-out-slack</code> to a configured incoming webhook.</dd>
+
+  <dt>Web Push</dt>
+  <dd>REST POST via <code>adapter-out-webpush</code> to the subscription endpoint; payload encryption (RFC 8291) and VAPID (RFC 8292) are implemented with JDK crypto only. The VAPID key pair is generated on first use and stored encrypted in MongoDB.</dd>
 </dl>
 
 # Solution Strategy
@@ -118,7 +124,8 @@ The system is composed of the following Gradle modules:
 | `adapter-out-mongodb`   | Repository implementations for MongoDB, including encrypted token storage and all domain collections |
 | `adapter-out-outbox`    | Outbox adapter for writing new tasks into the outbox                              |
 | `adapter-out-scheduler` | Scheduler info provider for the health page                                       |
-| `adapter-out-slack`     | Slack notification adapter for system, catalog and playlist-check notifications via incoming webhook |
+| `adapter-out-slack`     | Slack notification adapter for system notifications via incoming webhook |
+| `adapter-out-webpush`   | Web Push adapter delivering user notifications to subscribed browsers / home screen apps |
 | `adapter-out-spotify`   | Spotify API client, token refresh, fixed-interval throttling, rate-limit backoff; all endpoints operate on a single entity per call |
 | `application-quarkus`   | Quarkus application bundling, configuration, and integration tests (`@QuarkusTest`) |
 | `domain-api`            | Ports (interfaces), domain models, and outbox event/partition types – defines the contracts between domain and adapters |
@@ -130,6 +137,7 @@ flowchart TB
     SpotifyAPI["Spotify API"]
     MongoDBAtlas[("MongoDB Atlas")]
     Slack["Slack"]
+    PushServices["Web Push services"]
     Alloy["Alloy"]
 
     subgraph Inbound["Inbound Adapters"]
@@ -149,6 +157,7 @@ flowchart TB
         SchedOut["adapter-out-scheduler"]
         SlackAdp["adapter-out-slack"]
         SpotifyAdp["adapter-out-spotify"]
+        WebPushAdp["adapter-out-webpush"]
     end
 
     Browser --> Web
@@ -164,11 +173,13 @@ flowchart TB
     Domain --> SchedOut
     Domain --> SlackAdp
     Domain --> SpotifyAdp
+    Domain --> WebPushAdp
 
     Mongo <--> MongoDBAtlas
     OutOutbox <--> MongoDBAtlas
     SpotifyAdp --> SpotifyAPI
     SlackAdp --> Slack
+    WebPushAdp --> PushServices
     Alloy --> Metrics
 ```
 
@@ -361,7 +372,7 @@ sequenceDiagram
 
 `RunPlaylistChecks` is purely outbox/event-driven — never triggered directly by a scheduler job. All
 CDI-discovered `PlaylistCheckRunner` beans applicable to a playlist's type (some checks are scoped to
-`SINGULARITY` or `YEAR` playlists only) run concurrently; a Slack notification fires only when a
+`SINGULARITY` or `YEAR` playlists only) run concurrently; a user notification (notification menu + push) fires only when a
 check's pass/fail state or its violation list changes. Each violation carries a stable `id` (derived
 from the underlying track ID, disambiguated by position where needed) so a subset can be selected for
 fixing ([ADR-0013](../adr/0013-selective-playlist-check-violation-fixing.md)). The "Fix" action is
@@ -376,14 +387,14 @@ sequenceDiagram
     participant Check as PlaylistCheckService + Runners
     participant Spotify as Spotify API
     participant Mongo as MongoDB
-    participant Slack as Slack
+    participant Notify as NotificationService
 
     Note over PL,Outbox: After a changed playlist finishes syncing (see Playlist Sync Flow)
     PL->>Outbox: RunPlaylistChecks(playlistId) (domain)
     Outbox->>Check: handle(RunPlaylistChecks)
     Check->>Mongo: run applicable PlaylistCheckRunners concurrently
     Check->>Mongo: upsert app_playlist_check per checkId
-    Check->>Slack: notify only if pass/fail or violations changed
+    Check->>Notify: notify only if pass/fail or violations changed (menu + push)
 
     Note over Check,Outbox: User-triggered Fix action
     PL->>Outbox: FixPlaylistCheck(playlistId, checkType, violationIds) (to-spotify-playlist)

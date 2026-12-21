@@ -51,9 +51,10 @@ class NotificationService(
   /** Stores [content], informs open browser tabs and pushes it to all devices if enabled. */
   fun publish(content: NotificationContent, tag: String = content.type.name.lowercase()): PushTestResult {
     val now = Clock.System.now()
+    val id = AppNotificationId(UUID.randomUUID().toString())
     notificationRepository.insert(
       AppNotification(
-        id = AppNotificationId(UUID.randomUUID().toString()),
+        id = id,
         type = content.type,
         title = content.title,
         body = content.body,
@@ -65,7 +66,7 @@ class NotificationService(
     notificationRepository.deleteCreatedBefore(now - RETENTION)
     refresh.notifyNotificationsChanged()
     if (!settingsRepository.load().isPushEnabled(content.type)) return PushTestResult(devices = 0, delivered = 0)
-    return push(PushMessage(content.title, content.body, content.link, tag, notificationRepository.countUnread()))
+    return push(PushMessage(id.value, content.title, content.body, content.link, tag, notificationRepository.countUnread()))
   }
 
   private fun push(message: PushMessage): PushTestResult {
