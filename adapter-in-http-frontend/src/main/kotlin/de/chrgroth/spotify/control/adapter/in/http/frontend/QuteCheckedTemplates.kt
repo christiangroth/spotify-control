@@ -117,6 +117,13 @@ object Templates {
   external fun `mongodb-viewer`(result: MongoViewerResult, pageSizes: List<Int>): TemplateInstance
 
   @JvmStatic
+  external fun notifications(
+    notifications: List<NotificationsResource.NotificationRow>,
+    pushTypes: List<NotificationsResource.PushTypeRow>,
+    pushDevices: List<NotificationsResource.PushDeviceRow>,
+  ): TemplateInstance
+
+  @JvmStatic
   external fun `outbox-viewer`(partitions: List<OutboxViewerPartition>): TemplateInstance
 
   @JvmStatic

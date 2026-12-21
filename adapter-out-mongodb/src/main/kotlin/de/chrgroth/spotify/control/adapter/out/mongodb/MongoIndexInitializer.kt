@@ -20,6 +20,7 @@ class MongoIndexInitializer(
   private val appTrackDocumentRepository: AppTrackDocumentRepository,
   private val playlistMetadataDocumentRepository: PlaylistMetadataDocumentRepository,
   private val appPlaylistCheckDocumentRepository: AppPlaylistCheckDocumentRepository,
+  private val notificationDocumentRepository: NotificationDocumentRepository,
 ) {
 
   fun onStartup(@Observes event: StartupEvent) {
@@ -28,6 +29,7 @@ class MongoIndexInitializer(
     ensurePlaybackAggregationCollectionIndexes()
     ensureCatalogCollectionIndexes()
     ensurePlaylistCollectionIndexes()
+    ensureNotificationCollectionIndexes()
     logger.info { "MongoDB indexes ready." }
   }
 
@@ -118,6 +120,17 @@ class MongoIndexInitializer(
     appPlaylistCheckDocumentRepository.mongoCollection().createIndex(
       Document("succeeded", 1),
       IndexOptions().name("app_playlist_check_succeeded_1"),
+    )
+  }
+
+  private fun ensureNotificationCollectionIndexes() {
+    notificationDocumentRepository.mongoCollection().createIndex(
+      Document(NotificationRepositoryAdapter.CREATED_AT_FIELD, -1),
+      IndexOptions().name("app_notification_createdAt_-1"),
+    )
+    notificationDocumentRepository.mongoCollection().createIndex(
+      Document(NotificationRepositoryAdapter.READ_FIELD, 1),
+      IndexOptions().name("app_notification_read_1"),
     )
   }
 

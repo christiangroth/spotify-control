@@ -20,6 +20,14 @@ enum class ApiTokenError(override val code: String) : DomainError {
   ;
 }
 
+enum class NotificationError(override val code: String) : DomainError {
+  NOTIFICATION_NOT_FOUND("NOTIFICATION-001"),
+  INVALID_SUBSCRIPTION("NOTIFICATION-002"),
+  NOT_CONFIGURABLE("NOTIFICATION-003"),
+  VAPID_KEYS_UNAVAILABLE("NOTIFICATION-004"),
+  ;
+}
+
 enum class OAuthError(override val code: String) : DomainError {
   SPOTIFY_DENIED("OAUTH-001"),
   INVALID_REQUEST("OAUTH-002"),
