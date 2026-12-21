@@ -35,4 +35,16 @@ class AppIconTests {
         .contentType(containsString("image/png"))
     }
   }
+
+  @Test
+  fun `service worker is publicly available as javascript without authentication`() {
+    listOf("/sw.js", "/sw-register.js").forEach { script ->
+      given()
+        .`when`()
+        .get(script)
+        .then()
+        .statusCode(200)
+        .contentType(containsString("javascript"))
+    }
+  }
 }
