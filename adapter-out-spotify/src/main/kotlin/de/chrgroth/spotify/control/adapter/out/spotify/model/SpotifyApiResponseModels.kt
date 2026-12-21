@@ -95,6 +95,7 @@ data class ArtistDiscographyAlbumObject(
 data class PagingArtistDiscographyAlbumObject(
   val items: List<ArtistDiscographyAlbumObject> = emptyList(),
   val next: String? = null,
+  val total: Int? = null,
 )
 
 /**

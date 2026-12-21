@@ -125,6 +125,17 @@ class AppAlbumRepositoryAdapter(
     }
   }
 
+  override fun countByAlbumArtistAndTypes(artistId: ArtistId, types: Set<String>): Long {
+    if (types.isEmpty()) return 0L
+    val filter = Filters.and(
+      Filters.or(Filters.eq(ARTIST_ID_FIELD, artistId.value), Filters.eq(ADDITIONAL_ARTIST_IDS_FIELD, artistId.value)),
+      Filters.`in`(TYPE_FIELD, types),
+    )
+    return mongoQueryMetrics.timed("app_album.countByAlbumArtistAndTypes") {
+      appAlbumDocumentRepository.mongoCollection().countDocuments(filter)
+    }
+  }
+
   override fun findRecentlySynced(offset: Int, limit: Int): List<AppAlbum> =
     mongoQueryMetrics.timed("app_album.findRecentlySynced") {
       appAlbumDocumentRepository.mongoCollection()

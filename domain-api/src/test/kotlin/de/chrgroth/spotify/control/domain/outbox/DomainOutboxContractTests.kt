@@ -28,6 +28,8 @@ class DomainOutboxContractTests {
     DomainOutboxEvent.SyncArtistDetails("artist-2", fromPlaylist = true),
     DomainOutboxEvent.SyncArtistAlbums("artist-1"),
     DomainOutboxEvent.SyncArtistAlbums("artist-1", "https://api.spotify.com/v1/artists/artist-1/albums?offset=50&limit=50"),
+    DomainOutboxEvent.SyncArtistAlbums("artist-1", "https://api.spotify.com/v1/artists/artist-1/albums?offset=50&limit=50", fullScan = true),
+    DomainOutboxEvent.SyncArtistAlbums("artist-1", fullScan = true),
     DomainOutboxEvent.SyncAlbumDetails("album-1"),
     DomainOutboxEvent.SyncFollowedArtists(),
     DomainOutboxEvent.ConfirmArtistSync("artist-1"),
@@ -75,6 +77,31 @@ class DomainOutboxContractTests {
   fun `SyncArtistDetails parses legacy payload without fromPlaylist as false`() {
     val restored = DomainOutboxEvent.fromKey(DomainOutboxEvent.SyncArtistDetails.KEY, "artist-1")
     assertThat(restored).isEqualTo(DomainOutboxEvent.SyncArtistDetails("artist-1", fromPlaylist = false))
+  }
+
+  @Test
+  fun `SyncArtistAlbums parses legacy payload with nextUrl as non-full-scan`() {
+    val nextUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    val restored = DomainOutboxEvent.fromKey(DomainOutboxEvent.SyncArtistAlbums.KEY, "artist-1
+$nextUrl")
+    assertThat(restored).isEqualTo(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl, fullScan = false))
+  }
+
+  @Test
+  fun `SyncArtistAlbums keeps legacy payload format for non-full-scan events`() {
+    val nextUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1").serializePayload).isEqualTo("artist-1")
+    assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl).serializePayload).isEqualTo("artist-1
+$nextUrl")
+  }
+
+  @Test
+  fun `SyncArtistAlbums full scan uses a distinct deduplication key`() {
+    val nextUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl, fullScan = true).deduplicationKey)
+      .isNotEqualTo(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl).deduplicationKey)
+    assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl).deduplicationKey)
+      .isEqualTo("SyncArtistAlbums:artist-1:$nextUrl")
   }
 
   @Test

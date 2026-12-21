@@ -162,7 +162,7 @@ class SpotifyCatalogAdapter(
       val page = httpMetrics.timed("/v1/artists/{id}/albums") {
         apiClient.getArtistAlbums(artistId, ARTIST_ALBUMS_PAGE_SIZE, offset, ARTIST_ALBUMS_INCLUDE_GROUPS)
       }
-      ArtistAlbumsPage(albums = page.items.mapNotNull { parseDiscographyAlbum(it) }, nextUrl = page.next).right()
+      ArtistAlbumsPage(albums = page.items.mapNotNull { parseDiscographyAlbum(it) }, nextUrl = page.next, totalAlbums = page.total).right()
     } catch (e: SpotifyRateLimitException) {
       SpotifyRateLimitError(e.retryAfterSeconds.seconds).left()
     } catch (e: SpotifyApiException) {

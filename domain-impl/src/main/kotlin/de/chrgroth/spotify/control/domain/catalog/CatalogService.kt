@@ -271,7 +271,7 @@ class CatalogService(
     syncArtistDetails(event.artistId, event.fromPlaylist)
 
   override fun handle(event: DomainOutboxEvent.SyncArtistAlbums): Either<DomainError, Unit> =
-    syncArtistAlbums(event.artistId, event.nextUrl)
+    syncArtistAlbums(event.artistId, event.nextUrl, event.fullScan)
 
   override fun handle(event: DomainOutboxEvent.SyncAlbumDetails): Either<DomainError, Unit> =
     syncAlbumDetails(event.albumId).map { Unit }
@@ -349,8 +349,9 @@ class CatalogService(
     cause = SyncCause.ManualResync,
   )
 
-  private fun syncArtistAlbums(artistId: String, nextUrl: String?): Either<DomainError, Unit> {
-    if (isArtistShallow(ArtistId(artistId))) {
+  private fun syncArtistAlbums(artistId: String, nextUrl: String?, fullScan: Boolean): Either<DomainError, Unit> {
+    val artist = appArtistRepository.findByArtistIds(setOf(ArtistId(artistId))).firstOrNull()
+    if (artist?.syncStatus?.isShallow() == true) {
       logger.debug { "Artist $artistId is shallow, skipping album sync" }
       return Unit.right()
     }
@@ -371,18 +372,34 @@ class CatalogService(
           logger.debug { "All ${page.albums.size} album(s) on this page for artist $artistId already in catalog" }
         }
         if (page.nextUrl != null) {
-          if (newAlbums.isNotEmpty()) {
-            outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(artistId, page.nextUrl))
+          val continueFullScan = fullScan || (nextUrl == null && hasDiscographyGap(artistId, artist?.artistName, page.totalAlbums))
+          if (newAlbums.isNotEmpty() || continueFullScan) {
+            outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums(artistId, page.nextUrl, continueFullScan))
           }
         }
         Unit.right()
       }
   }
 
+  /**
+   * Compares Spotify's discography total (album and single groups) with the number of albums in the catalog
+   * where the artist is an album artist. Compilations and guest appearances synced via playlists are not counted.
+   */
+  private fun hasDiscographyGap(artistId: String, artistName: String?, spotifyTotal: Int?): Boolean {
+    if (spotifyTotal == null) return false
+    val localCount = appAlbumRepository.countByAlbumArtistAndTypes(ArtistId(artistId), DISCOGRAPHY_ALBUM_TYPES)
+    if (spotifyTotal <= localCount) return false
+    val label = artistName?.let { "'$it' ($artistId)" } ?: artistId
+    logger.info { "Detected discography gap for artist $label: Spotify reports $spotifyTotal release(s), catalog has $localCount, paging through full discography" }
+    return true
+  }
+
   private fun isArtistShallow(artistId: ArtistId): Boolean =
     appArtistRepository.findByArtistIds(setOf(artistId)).firstOrNull()?.syncStatus?.isShallow() == true
 
-  companion object : KLogging()
+  companion object : KLogging() {
+    private val DISCOGRAPHY_ALBUM_TYPES = setOf("album", "single")
+  }
 }
 
 private fun ArtistSyncStatus.isSyncable() = this == ArtistSyncStatus.SYNC || this == ArtistSyncStatus.SYNC_ASSUMPTION

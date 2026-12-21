@@ -155,6 +155,29 @@ class AppAlbumRepositoryTests {
   }
 
   @Test
+  fun `countByAlbumArtistAndTypes counts primary and additional album artist matches of the given types only`() {
+    val artistId = ArtistId("artist-disco-${UUID.randomUUID()}")
+    val primaryAlbum = album("disco-album").copy(artistId = artistId, type = "album")
+    val primarySingle = album("disco-single").copy(artistId = artistId, type = "single")
+    val additionalAlbum = album("disco-additional").copy(additionalArtistIds = listOf(ArtistId("someone-else"), artistId), type = "album")
+    val compilation = album("disco-compilation").copy(artistId = artistId, type = "compilation")
+    val otherArtist = album("disco-other").copy(artistId = ArtistId("other-artist-${UUID.randomUUID()}"), type = "album")
+    appAlbumRepository.upsertAll(listOf(primaryAlbum, primarySingle, additionalAlbum, compilation, otherArtist))
+
+    val result = appAlbumRepository.countByAlbumArtistAndTypes(artistId, setOf("album", "single"))
+
+    assertThat(result).isEqualTo(3L)
+  }
+
+  @Test
+  fun `countByAlbumArtistAndTypes returns zero for empty types`() {
+    val artistId = ArtistId("artist-disco-empty-${UUID.randomUUID()}")
+    appAlbumRepository.upsertAll(listOf(album("disco-empty").copy(artistId = artistId)))
+
+    assertThat(appAlbumRepository.countByAlbumArtistAndTypes(artistId, emptySet())).isEqualTo(0L)
+  }
+
+  @Test
   fun `findRecentlySynced returns albums ordered by lastSync descending`() {
     val older = album("recent-older")
     appAlbumRepository.upsertAll(listOf(older))
