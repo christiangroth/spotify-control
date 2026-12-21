@@ -39,18 +39,27 @@ class NotificationRepositoryAdapterTests {
   )
 
   @Test
-  fun `notifications round-trip, can be marked read and old ones are deleted`() {
+  fun `notifications round-trip and can be marked read`() {
     val recent = notification()
-    val old = notification(Clock.System.now() - 400.days)
     notificationRepository.insert(recent)
-    notificationRepository.insert(old)
 
-    assertThat(notificationRepository.findRecent(1000)).contains(recent, old)
+    assertThat(notificationRepository.findRecent(1000)).contains(recent)
     assertThat(notificationRepository.markRead(recent.id)).isTrue()
     assertThat(notificationRepository.findRecent(1000).first { it.id == recent.id }.read).isTrue()
+  }
 
-    notificationRepository.deleteCreatedBefore(Clock.System.now() - 90.days)
-    assertThat(notificationRepository.findRecent(1000).map { it.id }).contains(recent.id).doesNotContain(old.id)
+  @Test
+  fun `cleanup deletes only read notifications when asked to`() {
+    val oldRead = notification(Clock.System.now() - 400.days)
+    val oldUnread = notification(Clock.System.now() - 400.days)
+    listOf(oldRead, oldUnread).forEach { notificationRepository.insert(it) }
+    notificationRepository.markRead(oldRead.id)
+
+    notificationRepository.deleteCreatedBefore(Clock.System.now() - 300.days, readOnly = true)
+    assertThat(notificationRepository.findRecent(1000).map { it.id }).contains(oldUnread.id).doesNotContain(oldRead.id)
+
+    notificationRepository.deleteCreatedBefore(Clock.System.now() - 300.days, readOnly = false)
+    assertThat(notificationRepository.findRecent(1000).map { it.id }).doesNotContain(oldUnread.id)
   }
 
   @Test

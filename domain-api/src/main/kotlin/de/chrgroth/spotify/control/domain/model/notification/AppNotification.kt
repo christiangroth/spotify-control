@@ -15,6 +15,9 @@ enum class NotificationType(val pushDefault: Boolean, val configurable: Boolean 
   PLAYLIST_SYNC_FAILED(pushDefault = true),
   SPOTIFY_LOGIN_INVALID(pushDefault = true),
   WEEKLY_DIGEST(pushDefault = true),
+  OUTBOX_PARTITION_PAUSED(pushDefault = true),
+  OUTBOX_PARTITION_RESUMED(pushDefault = false),
+  OUTBOX_TASK_FAILED(pushDefault = true),
 
   /** Triggered from the config page to verify the setup; always pushed, therefore not configurable. */
   TEST(pushDefault = true, configurable = false),

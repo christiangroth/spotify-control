@@ -139,6 +139,9 @@ class NotificationsResource(
     NotificationType.PLAYLIST_SYNC_FAILED -> messages.notificationsTypePlaylistSyncFailed()
     NotificationType.SPOTIFY_LOGIN_INVALID -> messages.notificationsTypeSpotifyLoginInvalid()
     NotificationType.WEEKLY_DIGEST -> messages.notificationsTypeWeeklyDigest()
+    NotificationType.OUTBOX_PARTITION_PAUSED -> messages.notificationsTypeOutboxPartitionPaused()
+    NotificationType.OUTBOX_PARTITION_RESUMED -> messages.notificationsTypeOutboxPartitionResumed()
+    NotificationType.OUTBOX_TASK_FAILED -> messages.notificationsTypeOutboxTaskFailed()
     NotificationType.TEST -> messages.notificationsTypeTest()
   }
 
@@ -157,6 +160,9 @@ class NotificationsResource(
     NotificationType.PLAYLIST_SYNC_FAILED -> "bi-arrow-repeat"
     NotificationType.SPOTIFY_LOGIN_INVALID -> "bi-person-x"
     NotificationType.WEEKLY_DIGEST -> "bi-music-note-list"
+    NotificationType.OUTBOX_PARTITION_PAUSED -> "bi-pause-circle"
+    NotificationType.OUTBOX_PARTITION_RESUMED -> "bi-play-circle"
+    NotificationType.OUTBOX_TASK_FAILED -> "bi-x-octagon"
     NotificationType.TEST -> "bi-bell"
   }
 

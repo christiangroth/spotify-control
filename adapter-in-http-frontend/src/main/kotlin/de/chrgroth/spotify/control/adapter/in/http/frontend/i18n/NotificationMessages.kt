@@ -115,6 +115,15 @@ interface NotificationMessages {
   fun notificationsTypeWeeklyDigest(): String
 
   @Message
+  fun notificationsTypeOutboxPartitionPaused(): String
+
+  @Message
+  fun notificationsTypeOutboxPartitionResumed(): String
+
+  @Message
+  fun notificationsTypeOutboxTaskFailed(): String
+
+  @Message
   fun notificationsTypeTest(): String
 
   @Message

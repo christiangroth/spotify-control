@@ -10,5 +10,6 @@ interface NotificationRepositoryPort {
   fun countUnread(): Long
   fun markRead(id: AppNotificationId): Boolean
   fun markAllRead()
-  fun deleteCreatedBefore(threshold: Instant)
+  /** Deletes notifications created before [threshold], only read ones if [readOnly]; returns the number of deleted notifications. */
+  fun deleteCreatedBefore(threshold: Instant, readOnly: Boolean): Long
 }
