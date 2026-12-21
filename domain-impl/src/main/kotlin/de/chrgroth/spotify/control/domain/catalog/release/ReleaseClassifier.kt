@@ -19,7 +19,7 @@ object ReleaseClassifier {
 
   /** Words marking a re-release of an existing album; matched as whole words (prefix match for "remaster..."/"reissue..."). */
   private val REISSUE_MARKER = Regex(
-    "\b(?:edition|live|alive|deluxe|remaster\w*|anniversary|expanded|bonus|revisited|redux|reissue\w*|special|tour)\b",
+    """\b(?:edition|live|alive|deluxe|remaster\w*|anniversary|expanded|bonus|revisited|redux|reissue\w*|special|tour)\b""",
   )
 
   /**
@@ -28,13 +28,13 @@ object ReleaseClassifier {
    * that studio albums like "Live Through This" are not matched.
    */
   private val LIVE_TITLE_PATTERNS = listOf(
-    Regex("\blive\s+(?:at|in|from|on)\b"),
-    Regex("\blive$"),
-    Regex("[(\[]\s*live\b"),
-    Regex("[-–—:]\s*live\b"),
-    Regex("\blive\b.*\b(?:19|20)\d{2}\b"),
-    Regex("\bunplugged\b"),
-    Regex("\bin\s+concert\b"),
+    Regex("""\blive\s+(?:at|in|from|on)\b"""),
+    Regex("""\blive$"""),
+    Regex("""[(\[]\s*live\b"""),
+    Regex("""[-–—:]\s*live\b"""),
+    Regex("""\blive\b.*\b(?:19|20)\d{2}\b"""),
+    Regex("""\bunplugged\b"""),
+    Regex("""\bin\s+concert\b"""),
   )
 
   private const val YEAR_ONLY_DATE_LENGTH = 4
