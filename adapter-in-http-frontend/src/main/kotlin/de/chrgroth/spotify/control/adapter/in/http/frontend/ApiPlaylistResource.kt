@@ -34,14 +34,16 @@ class ApiPlaylistResource(
     val dashboard = playlistCheckPort.getCheckDashboard()
     Response.ok(
       dashboard.checks.map { check ->
+        // checkId is "<playlistId>:<checkType>", while display names and fixability are keyed by check type only.
+        val checkType = check.checkId.substringAfterLast(":")
         mapOf(
           "checkId" to check.checkId,
-          "checkName" to dashboard.displayNames[check.checkId],
+          "checkName" to dashboard.displayNames[checkType],
           "playlistId" to check.playlistId.value,
           "playlistName" to dashboard.playlistNameById[check.playlistId.value],
           "lastCheck" to check.lastCheck.toString(),
           "succeeded" to check.succeeded,
-          "fixable" to (check.checkId in dashboard.fixableCheckIds),
+          "fixable" to (checkType in dashboard.fixableCheckIds),
           "violations" to check.violations.map { mapOf("id" to it.id, "message" to it.message) },
         )
       },

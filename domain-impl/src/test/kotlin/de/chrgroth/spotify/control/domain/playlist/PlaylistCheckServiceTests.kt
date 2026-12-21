@@ -359,6 +359,32 @@ class PlaylistCheckServiceTests {
   }
 
   @Test
+  fun `rebuildCheckDashboard deletes and excludes checks of playlists that are unknown or not active`() {
+    val activeCheck = buildCheck(succeeded = true)
+    val passivePlaylist = buildPlaylistInfo().copy(spotifyPlaylistId = "passive", syncStatus = PlaylistSyncStatus.PASSIVE)
+    val passiveCheck = activeCheck.copy(checkId = "passive:$checkId", playlistId = PlaylistId("passive"))
+    val removedCheck = activeCheck.copy(checkId = "removed:$checkId", playlistId = PlaylistId("removed"))
+    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo(), passivePlaylist)
+    every { playlistCheckRepository.findAll() } returns listOf(activeCheck, passiveCheck, removedCheck)
+    every { playlistCheckRepository.deleteByPlaylistId(any()) } just runs
+    every { playlistCheckDashboardRepository.save(any()) } just runs
+
+    adapter.rebuildCheckDashboard()
+
+    verify(exactly = 1) { playlistCheckRepository.deleteByPlaylistId("passive") }
+    verify(exactly = 1) { playlistCheckRepository.deleteByPlaylistId("removed") }
+    verify(exactly = 0) { playlistCheckRepository.deleteByPlaylistId(playlistId) }
+    verify(exactly = 1) {
+      playlistCheckDashboardRepository.save(
+        PlaylistCheckDashboardSummary(
+          checks = listOf(activeCheck),
+          playlistNameById = mapOf(playlistId to "Playlist $playlistId", "passive" to "Playlist $playlistId"),
+        ),
+      )
+    }
+  }
+
+  @Test
   fun `rebuildCheckDashboard updates the in-memory pendingAlbumUpgradeCount from the freshly built checks`() {
     val albumUpgradeCheck = AppPlaylistCheck(
       checkId = "$playlistId:track-from-latest-release",
