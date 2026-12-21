@@ -111,14 +111,21 @@ class TrackFromLatestReleaseCheckRunner(
    * tracks of the same artist with the same normalized title ([TrackTitleNormalizer]); live, compilation and reissue
    * releases are never a target (see [Release.neverTarget]); among the rest the highest [Release.rank] wins
    * (album > EP > single), then the earliest release date. No violation if nothing eligible exists (e.g. a song only on
-   * a deluxe edition) or if the current track's release is eligible and ties with the winner.
+   * a deluxe edition), if the current track's release is eligible and ties with the winner, if it has the winner's
+   * normalized title and rank (duplicate album ids), or if it is a live release (the original of that live recording).
    */
   private fun buildViolation(position: Int, currentTrack: AppTrack, catalog: ReleaseCatalog): TrackViolation? {
+    val currentRelease = currentTrack.albumId?.let { catalog.release(it) }
+
+    // A track on a live release is the original release of that live recording. Other live versions with the same
+    // title (e.g. "Song - Live" bonus tracks on a studio album) are usually different recordings, and live releases are
+    // never a target, so there is nothing to upgrade to.
+    if (currentRelease?.live ?: ReleaseClassifier.isLiveTitle(currentTrack.albumName)) return null
+
     val discoveredCandidates = catalog.candidates(currentTrack.artistId, TrackTitleNormalizer.normalize(currentTrack.title))
 
     // Seed the current track's own album directly: it may be missing from discoveredCandidates if the
     // album's track listing hasn't picked it up yet, which would otherwise let a reissue win by default.
-    val currentRelease = currentTrack.albumId?.let { catalog.release(it) }
     val candidates = if (currentRelease != null && discoveredCandidates.none { it.track.id == currentTrack.id }) {
       discoveredCandidates + Candidate(currentTrack, currentRelease)
     } else {
@@ -126,8 +133,10 @@ class TrackFromLatestReleaseCheckRunner(
     }
 
     val best = candidates.filterNot { it.release.neverTarget }.reduceOrNull { a, b -> if (CANDIDATE_COMPARATOR.compare(b, a) < 0) b else a } ?: return null
+    // An album with the same normalized title and rank as the winner counts as the winner itself (see Release.isDuplicateOf).
     val isAlreadyBest = best.release.album.id == currentTrack.albumId ||
-      (currentRelease != null && !currentRelease.neverTarget && RELEASE_COMPARATOR.compare(currentRelease, best.release) == 0)
+      (currentRelease != null && !currentRelease.neverTarget && RELEASE_COMPARATOR.compare(currentRelease, best.release) == 0) ||
+      (currentRelease != null && currentRelease.isDuplicateOf(best.release))
 
     val currentAlbumTitle = currentRelease?.album?.title
       ?: currentTrack.albumName
@@ -163,12 +172,17 @@ class TrackFromLatestReleaseCheckRunner(
 
     private fun classify(album: AppAlbum): Release {
       val albumTracks = tracksByAlbumId[album.id].orEmpty()
-      val neverTarget = album.type.equals(TYPE_COMPILATION, ignoreCase = true) ||
-        ReleaseClassifier.isReissue(album, album.artistId?.let { albumsByArtistId[it] }.orEmpty()) ||
-        ReleaseClassifier.isLiveTitle(album.title) ||
+      val live = ReleaseClassifier.isLiveTitle(album.title) ||
         albumTracks.count { LIVE_TRACK_MARKER.containsMatchIn(it.title.lowercase()) } * 2 > albumTracks.size
-      return Release(album, rank(album, albumTracks.size), neverTarget)
+      val neverTarget = live ||
+        album.type.equals(TYPE_COMPILATION, ignoreCase = true) ||
+        ReleaseClassifier.isReissue(album, album.artistId?.let { albumsByArtistId[it] }.orEmpty())
+      return Release(album, rank(album, albumTracks.size), neverTarget, live, normalizeAlbumTitle(album.title))
     }
+
+    /** Case, whitespace and punctuation insensitive ("Absolution…" equals "absolution..."); `null` for untitled albums. */
+    private fun normalizeAlbumTitle(title: String?): String? =
+      title?.lowercase()?.replace(NON_ALPHANUMERIC, " ")?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun rank(album: AppAlbum, knownTrackCount: Int): Int = when (album.type?.lowercase()) {
       TYPE_ALBUM -> RANK_ALBUM
@@ -182,8 +196,13 @@ class TrackFromLatestReleaseCheckRunner(
    * @property rank album > EP > single > anything else.
    * @property neverTarget compilations, live releases and reissues (remaster, deluxe, revisited, ...) never replace
    * another version of a song, but are themselves replaced by the original.
+   * @property live the album is a live release (by title, or most of its tracks are marked live).
+   * @property normalizedTitle album title for detecting duplicate album ids of the same release.
    */
-  private data class Release(val album: AppAlbum, val rank: Int, val neverTarget: Boolean)
+  private data class Release(val album: AppAlbum, val rank: Int, val neverTarget: Boolean, val live: Boolean, val normalizedTitle: String?) {
+    /** Same normalized title and rank: Spotify lists the same album under several ids (regions, re-uploads with other dates). */
+    fun isDuplicateOf(other: Release): Boolean = normalizedTitle != null && normalizedTitle == other.normalizedTitle && rank == other.rank
+  }
 
   private data class Candidate(val track: AppTrack, val release: Release)
 
@@ -217,6 +236,8 @@ class TrackFromLatestReleaseCheckRunner(
 
     /** Track titles like "Song - Live", "Song (Live at Wacken)" or "Song [Live]". */
     private val LIVE_TRACK_MARKER = Regex("(?:[-–—]\\s*|[(\\[]\\s*)live\\b")
+
+    private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
 
     /** Better release first: higher rank, then earlier release date (compared at the shared precision). */
     private val RELEASE_COMPARATOR = Comparator<Release> { a, b ->

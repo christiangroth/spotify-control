@@ -468,6 +468,166 @@ class TrackFromLatestReleaseCheckRunnerTests {
     assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album B → Album A)")
   }
 
+  private fun opethLiveAlbum(current: AppTrack) =
+    buildAppAlbum("rah", releaseDate = "2010-09-20", title = "In Live Concert at the Royal Albert Hall") to listOf(
+      buildAppTrack("rah-1", "The Leper Affinity - Live", "rah"),
+      buildAppTrack("rah-2", "Bleak - Live", "rah"),
+      buildAppTrack("rah-3", "The Drapery Falls - Live", "rah"),
+      buildAppTrack("rah-4", "Harvest - Live", "rah"),
+    ).map { if (it.id == current.id) current else it }
+
+  @Test
+  fun `run keeps a live track from a live album instead of an earlier studio album with an equally titled live bonus track`() {
+    val current = buildAppTrack("rah-1", "The Leper Affinity - Live", "rah")
+    givenCatalog(
+      current,
+      opethLiveAlbum(current),
+      buildAppAlbum("bwp", releaseDate = "2001-02-27", title = "Blackwater Park") to listOf(
+        buildAppTrack("bwp-1", "The Leper Affinity", "bwp"),
+        buildAppTrack("bwp-2", "Bleak", "bwp"),
+        buildAppTrack("bwp-9", "The Leper Affinity - Live", "bwp"),
+      ),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run keeps a live track from a live album instead of a later studio album with an equally titled live bonus track`() {
+    val current = buildAppTrack("rah-3", "The Drapery Falls - Live", "rah")
+    givenCatalog(
+      current,
+      opethLiveAlbum(current),
+      buildAppAlbum("sorceress", releaseDate = "2016-09-30", title = "Sorceress") to listOf(
+        buildAppTrack("s-1", "Persephone", "sorceress"),
+        buildAppTrack("s-2", "Sorceress", "sorceress"),
+        buildAppTrack("s-15", "The Drapery Falls - Live", "sorceress"),
+      ),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run never replaces a track from a live album with the studio version even without a live suffix`() {
+    val current = buildAppTrack("live-1", "Song A", "live")
+    givenCatalog(
+      current,
+      buildAppAlbum("studio", releaseDate = "2001-01-01", title = "Studio Album") to listOf(buildAppTrack("t1", "Song A", "studio")),
+      buildAppAlbum("live", releaseDate = "2007-01-01", title = "Live at Wacken") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run moves a live track from a deluxe edition to the same live recording on the standard edition`() {
+    val current = buildAppTrack("deluxe-live", "Simple Man - Live", "deluxe")
+    givenCatalog(
+      current,
+      buildAppAlbum("standard", releaseDate = "2005-10-04", title = "Us and Them") to listOf(
+        buildAppTrack("std-1", "Shed Some Light", "standard"),
+        buildAppTrack("std-live", "Simple Man - Live", "standard"),
+      ),
+      buildAppAlbum("deluxe", releaseDate = "2006-01-01", title = "Us and Them (Deluxe Edition)") to listOf(buildAppTrack("dlx-1", "Shed Some Light", "deluxe"), current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Simple Man - Live (Us and Them (Deluxe Edition) → Us and Them)")
+  }
+
+  @Test
+  fun `run never targets a reissue when the original album is missing from the catalog`() {
+    val current = buildAppTrack("bonus", "Somewhere I Belong", "bonus")
+    givenCatalog(
+      current,
+      buildAppAlbum("bonus", releaseDate = "2003-03-25", title = "Meteora (Bonus Edition)") to listOf(current),
+      buildAppAlbum("anniversary", releaseDate = "2023-04-07", title = "Meteora 20th Anniversary Edition") to
+        listOf(buildAppTrack("t2", "Somewhere I Belong", "anniversary")),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run never replaces one edition with another edition`() {
+    val current = buildAppTrack("special", "In Your Words", "special")
+    givenCatalog(
+      current,
+      buildAppAlbum("deluxe", releaseDate = "2009-02-23", title = "Wrath (Deluxe Edition)") to listOf(buildAppTrack("t2", "In Your Words", "deluxe")),
+      buildAppAlbum("special", releaseDate = "2010-01-01", title = "Wrath (Special Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run never replaces a compilation-like album track with an expanded edition`() {
+    val kansas = buildAppTrack("best", "Carry On Wayward Son - Single Version", "best")
+    givenCatalog(
+      kansas,
+      buildAppAlbum("best", releaseDate = "1977-01-01", title = "The Best Year Of My Life: 1977") to listOf(kansas),
+      buildAppAlbum("expanded", releaseDate = "2001-01-01", title = "Leftoverture (Expanded Edition)") to
+        listOf(buildAppTrack("t2", "Carry On Wayward Son", "expanded")),
+    )
+    assertThat(violationsFor(kansas)).isEmpty()
+
+    val ccr = buildAppTrack("hitpac", "Bad Moon Rising", "hitpac")
+    givenCatalog(
+      ccr,
+      buildAppAlbum("hitpac", releaseDate = "2009-01-01", title = "Creedence Clearwater Revival Hit Pac - 5 Series") to listOf(ccr),
+      buildAppAlbum("green-river", releaseDate = "2008-01-01", title = "Green River (Expanded Edition)") to listOf(buildAppTrack("t3", "Bad Moon Rising", "green-river")),
+    )
+    assertThat(violationsFor(ccr)).isEmpty()
+  }
+
+  @Test
+  fun `run reports no violation for an equally titled album of the same rank with another date`() {
+    val current = buildAppTrack("t2", "Absolution", "absolution-2")
+    givenCatalog(
+      current,
+      buildAppAlbum("absolution-1", releaseDate = "2003-09-15", title = "Absolution") to listOf(buildAppTrack("t1", "Absolution", "absolution-1")),
+      buildAppAlbum("absolution-2", releaseDate = "2004-03-23", title = "Absolution") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run treats album titles differing only in case, whitespace and punctuation as equal`() {
+    val current = buildAppTrack("t2", "Devil's Dance", "reload-2")
+    givenCatalog(
+      current,
+      buildAppAlbum("reload-1", releaseDate = "1997-11-18", title = "Reload…") to listOf(buildAppTrack("t1", "Devil's Dance", "reload-1")),
+      buildAppAlbum("reload-2", releaseDate = "1998-01-01", title = "  reload... ") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run still replaces a reissue with the equally named original album`() {
+    val current = buildAppTrack("t2", "Tears Don't Fall", "fever-tour")
+    givenCatalog(
+      current,
+      buildAppAlbum("fever", releaseDate = "2010-04-26", title = "Fever") to listOf(buildAppTrack("t1", "Tears Don't Fall", "fever")),
+      buildAppAlbum("fever-tour", releaseDate = "2011-01-01", title = "Fever (Tour Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Tears Don't Fall (Fever (Tour Edition) → Fever)")
+  }
+
+  @Test
+  fun `run still replaces a single with the equally named album`() {
+    val current = buildAppTrack("t1", "City of Gold", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2016-01-01", title = "City of Gold", totalTracks = 1) to listOf(current),
+      buildAppAlbum("album", releaseDate = "2016-03-01", title = "City Of Gold") to listOf(buildAppTrack("t2", "City of Gold", "album")),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – City of Gold (City of Gold → City Of Gold)")
+  }
+
   @Test
   fun `run falls back to unknown artist and album when names are null`() {
     val current = buildAppTrack("t1", "Song A", "single", artistName = null)
