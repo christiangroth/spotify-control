@@ -1,3 +1,12 @@
+# 0.137.0 (2026.12.21)
+
+## New Features
+* The home screen web app now registers a service worker as groundwork for push notifications.
+
+
+
+---
+
 # 0.136.0 (2026.12.21)
 
 ## New Features
