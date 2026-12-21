@@ -1,3 +1,12 @@
+# 0.139.2 (2026.12.21)
+
+## Bugfixes / Chore
+* Tracks on synced playlists that appear on compilations or other artists' albums are now added to the catalog, so playlist checks show their artist and title.
+
+
+
+---
+
 # 0.139.1 (2026.12.21)
 
 ## Bugfixes / Chore
