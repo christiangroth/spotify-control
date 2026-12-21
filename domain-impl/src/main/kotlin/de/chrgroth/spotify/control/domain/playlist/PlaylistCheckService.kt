@@ -116,14 +116,25 @@ class PlaylistCheckService(
   override fun pendingAlbumUpgradeCount(): Int = cachedPendingAlbumUpgradeCount
 
   private fun buildCheckDashboardSummary(): PlaylistCheckDashboardSummary {
-    val playlistNamesFuture = managedExecutor.supplyAsync {
-      playlistRepository.findAll().associateBy({ it.spotifyPlaylistId }, { it.name })
-    }
+    val playlistsFuture = managedExecutor.supplyAsync { playlistRepository.findAll() }
     val checksFuture = managedExecutor.supplyAsync { playlistCheckRepository.findAll() }
+    val playlists = playlistsFuture.join()
+    val activePlaylistIds = playlists.filter { it.syncStatus == PlaylistSyncStatus.ACTIVE }.map { it.spotifyPlaylistId }.toSet()
+    val (checks, orphanedChecks) = checksFuture.join().partition { it.playlistId.value in activePlaylistIds }
+    deleteOrphanedChecks(orphanedChecks)
     return PlaylistCheckDashboardSummary(
-      playlistNameById = playlistNamesFuture.join(),
-      checks = checksFuture.join(),
+      playlistNameById = playlists.associateBy({ it.spotifyPlaylistId }, { it.name }),
+      checks = checks,
     )
+  }
+
+  // Checks only run for ACTIVE playlists, so results of playlists that were removed from Spotify (or deactivated
+  // before deactivation cleaned up checks) are never refreshed again and would show up without a playlist name forever.
+  private fun deleteOrphanedChecks(orphanedChecks: List<AppPlaylistCheck>) {
+    orphanedChecks.map { it.playlistId.value }.distinct().forEach { orphanedPlaylistId ->
+      logger.info { "Deleting checks for playlist $orphanedPlaylistId which is no longer active" }
+      playlistCheckRepository.deleteByPlaylistId(orphanedPlaylistId)
+    }
   }
 
   override fun getDisplayNames(): Map<String, String> =
