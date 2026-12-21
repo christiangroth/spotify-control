@@ -289,7 +289,7 @@ class PlaylistService(
       }
 
       val catalogRequests = page.tracks.map {
-        CatalogSyncRequest(it.trackId.value, listOf(it.mainArtistId.value), SyncCause.Playlist(playlistId, it.trackId.value))
+        CatalogSyncRequest(it.trackId.value, listOf(it.mainArtistId.value), SyncCause.Playlist(playlistId, it.trackId.value), it.albumId?.value)
       }
       syncController.syncForTracks(catalogRequests)
       val discoveredArtistIds = catalogRequests.flatMap { it.artistIds }.toSet()
