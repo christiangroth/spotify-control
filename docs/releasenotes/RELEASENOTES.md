@@ -1,3 +1,12 @@
+# 0.136.0 (2026.12.21)
+
+## New Features
+* Pages use more width on desktop monitors, with the navigation as a left sidebar.
+
+
+
+---
+
 # 0.135.0 (2026.12.20)
 
 ## New Features
