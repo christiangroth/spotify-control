@@ -1,11 +1,15 @@
 package de.chrgroth.spotify.control.domain.catalog
 
+import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
+import de.chrgroth.spotify.control.domain.model.catalog.AppAlbum
 import de.chrgroth.spotify.control.domain.model.catalog.AppArtist
 import de.chrgroth.spotify.control.domain.model.catalog.AppTrack
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
+import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.SyncCause
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
+import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.SyncTraceRepositoryPort
@@ -20,12 +24,14 @@ class SyncControllerTests {
 
   private val appTrackRepository: AppTrackRepositoryPort = mockk(relaxed = true)
   private val appArtistRepository: AppArtistRepositoryPort = mockk(relaxed = true)
+  private val appAlbumRepository: AppAlbumRepositoryPort = mockk(relaxed = true)
   private val syncTraceRepository: SyncTraceRepositoryPort = mockk(relaxed = true)
   private val outboxPort: OutboxPort = mockk(relaxed = true)
 
   private val controller = SyncController(
     appTrackRepository,
     appArtistRepository,
+    appAlbumRepository,
     syncTraceRepository,
     outboxPort,
   )
@@ -39,11 +45,14 @@ class SyncControllerTests {
     lastSync = syncTime,
   )
 
-  private fun artist(id: String) = AppArtist(
+  private fun artist(id: String, syncStatus: ArtistSyncStatus = ArtistSyncStatus.SYNC) = AppArtist(
     id = ArtistId(id),
     artistName = "Artist $id",
+    syncStatus = syncStatus,
     lastSync = syncTime,
   )
+
+  private val playlistCause = SyncCause.Playlist("playlist-1", "t1")
 
   // --- syncForTracks ---
 
@@ -117,6 +126,52 @@ class SyncControllerTests {
     )
 
     verify(exactly = 1) { outboxPort.enqueue(DomainOutboxEvent.SyncArtistDetails("artist-shared")) }
+  }
+
+  @Test
+  fun `syncForTracks enqueues SyncAlbumDetails for missing track of synced artist when album is unknown`() {
+    every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
+    every { appArtistRepository.findByArtistIds(any()) } returns listOf(artist("artist-1"))
+    every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
+
+    controller.syncForTracks(listOf(CatalogSyncRequest("t1", listOf("artist-1"), playlistCause, "album-1")))
+
+    verify(exactly = 1) { outboxPort.enqueue(DomainOutboxEvent.SyncAlbumDetails("album-1")) }
+    verify(exactly = 0) { outboxPort.enqueue(match { it is DomainOutboxEvent.SyncArtistDetails }) }
+  }
+
+  @Test
+  fun `syncForTracks does not enqueue SyncAlbumDetails when album is already in catalog`() {
+    every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
+    every { appArtistRepository.findByArtistIds(any()) } returns listOf(artist("artist-1"))
+    every { appAlbumRepository.findByAlbumIds(any()) } returns listOf(AppAlbum(id = AlbumId("album-1"), lastSync = syncTime))
+
+    controller.syncForTracks(listOf(CatalogSyncRequest("t1", listOf("artist-1"), playlistCause, "album-1")))
+
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+  }
+
+  @Test
+  fun `syncForTracks does not enqueue SyncAlbumDetails for shallow artist`() {
+    every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
+    every { appArtistRepository.findByArtistIds(any()) } returns listOf(artist("artist-1", ArtistSyncStatus.SHALLOW))
+    every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
+
+    controller.syncForTracks(listOf(CatalogSyncRequest("t1", listOf("artist-1"), playlistCause, "album-1")))
+
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+  }
+
+  @Test
+  fun `syncForTracks only enqueues SyncArtistDetails for unknown artist even when album is known`() {
+    every { appTrackRepository.findByTrackIds(any()) } returns emptyList()
+    every { appArtistRepository.findByArtistIds(any()) } returns emptyList()
+    every { appAlbumRepository.findByAlbumIds(any()) } returns emptyList()
+
+    controller.syncForTracks(listOf(CatalogSyncRequest("t1", listOf("artist-1"), playlistCause, "album-1")))
+
+    verify(exactly = 1) { outboxPort.enqueue(DomainOutboxEvent.SyncArtistDetails("artist-1", fromPlaylist = true)) }
+    verify(exactly = 0) { outboxPort.enqueue(match { it is DomainOutboxEvent.SyncAlbumDetails }) }
   }
 
   // --- syncArtists ---
