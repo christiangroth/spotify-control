@@ -768,7 +768,7 @@ class PlaylistServiceTests {
     every { currentUserResolver.userId() } returns userId
     every { spotifyAccessToken.getValidAccessToken() } returns accessToken
     every { spotifyPlaylist.getPlaylistTracksPage(accessToken, "p1", nextPageUrl) } returns page.right()
-    every { playlistRepository.appendTracks("p1", page.tracks) } just runs
+    every { playlistRepository.appendTracks("p1", 0, null, page.tracks) } returns true
     every { playlistRepository.findAll() } returns emptyList()
     every { outboxPort.enqueue(any()) } just runs
     every { playlistRepository.updateLastSyncTime("p1", any()) } just runs
@@ -776,8 +776,40 @@ class PlaylistServiceTests {
     val result = adapter.syncPlaylistData("p1", nextPageUrl)
 
     assertThat(result.isRight()).isTrue()
-    verify(exactly = 1) { playlistRepository.appendTracks("p1", page.tracks) }
+    verify(exactly = 1) { playlistRepository.appendTracks("p1", 0, null, page.tracks) }
     verify(exactly = 0) { playlistRepository.save(any()) }
+  }
+
+  @Test
+  fun `syncPlaylistData stops a superseded sync run without enqueueing further pages or checks`() {
+    val nextPageUrl = "https://api.spotify.com/v1/playlists/p1/tracks?offset=50&limit=50"
+    val page = buildTracksPage(nextUrl = "https://api.spotify.com/v1/playlists/p1/tracks?offset=100&limit=50").copy(offset = 50, nextOffset = 100)
+    every { currentUserResolver.userId() } returns userId
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyPlaylist.getPlaylistTracksPage(accessToken, "p1", nextPageUrl) } returns page.right()
+    every { playlistRepository.appendTracks("p1", 50, 100, page.tracks) } returns false
+
+    val result = adapter.syncPlaylistData("p1", nextPageUrl, "snap-1")
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+    verify(exactly = 0) { syncController.syncForTracks(any()) }
+    verify(exactly = 0) { playlistRepository.updateLastSyncTime(any(), any()) }
+  }
+
+  @Test
+  fun `syncPlaylistData stores the next page offset when saving the first page`() {
+    val page = buildTracksPage(nextUrl = "https://api.spotify.com/v1/playlists/p1/tracks?offset=50&limit=50").copy(nextOffset = 50)
+    every { currentUserResolver.userId() } returns userId
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyPlaylist.getPlaylistTracksPage(accessToken, "p1", null) } returns page.right()
+    every { playlistRepository.save(any()) } just runs
+    every { playlistRepository.findAll() } returns emptyList()
+    every { outboxPort.enqueue(any()) } just runs
+
+    adapter.syncPlaylistData("p1")
+
+    verify { playlistRepository.save(Playlist("p1", page.tracks, syncNextPageOffset = 50)) }
   }
 
   @Test
@@ -793,7 +825,7 @@ class PlaylistServiceTests {
 
     assertThat(result.isRight()).isTrue()
     verify(exactly = 1) { outboxPort.enqueue(DomainOutboxEvent.SyncPlaylistData("p1")) }
-    verify(exactly = 0) { playlistRepository.appendTracks(any(), any()) }
+    verify(exactly = 0) { playlistRepository.appendTracks(any(), any(), any(), any()) }
     verify(exactly = 0) { playlistRepository.save(any()) }
   }
 
@@ -804,7 +836,7 @@ class PlaylistServiceTests {
     every { currentUserResolver.userId() } returns userId
     every { spotifyAccessToken.getValidAccessToken() } returns accessToken
     every { spotifyPlaylist.getPlaylistTracksPage(accessToken, "p1", nextPageUrl) } returns page.right()
-    every { playlistRepository.appendTracks("p1", page.tracks) } just runs
+    every { playlistRepository.appendTracks("p1", 0, null, page.tracks) } returns true
     every { playlistRepository.findAll() } returns emptyList()
     every { outboxPort.enqueue(any()) } just runs
     every { playlistRepository.updateLastSyncTime("p1", any()) } just runs
@@ -812,7 +844,7 @@ class PlaylistServiceTests {
     val result = adapter.syncPlaylistData("p1", nextPageUrl, "snap-1")
 
     assertThat(result.isRight()).isTrue()
-    verify(exactly = 1) { playlistRepository.appendTracks("p1", page.tracks) }
+    verify(exactly = 1) { playlistRepository.appendTracks("p1", 0, null, page.tracks) }
     verify(exactly = 0) { outboxPort.enqueue(DomainOutboxEvent.SyncPlaylistData("p1")) }
   }
 

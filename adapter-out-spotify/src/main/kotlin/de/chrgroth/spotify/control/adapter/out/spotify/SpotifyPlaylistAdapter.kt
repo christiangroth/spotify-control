@@ -129,6 +129,8 @@ class SpotifyPlaylistAdapter(
         snapshotId = tracksResponse.snapshotId ?: "",
         tracks = parsePlaylistTracks(tracksResponse.items),
         nextUrl = tracksResponse.next,
+        offset = offset ?: 0,
+        nextOffset = tracksResponse.next?.let { it.queryParamInt("offset") ?: ((offset ?: 0) + PLAYLIST_TRACKS_PAGE_SIZE) },
       ).right()
     } catch (e: SpotifyRateLimitException) {
       SpotifyRateLimitError(e.retryAfterSeconds.seconds).left()
