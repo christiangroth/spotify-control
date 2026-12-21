@@ -1,3 +1,12 @@
+# 0.139.3 (2026.12.21)
+
+## Bugfixes / Chore
+* Overlapping or retried playlist syncs no longer store tracks twice, which showed up as false duplicate-track check violations.
+
+
+
+---
+
 # 0.139.2 (2026.12.21)
 
 ## Bugfixes / Chore
