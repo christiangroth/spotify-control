@@ -46,8 +46,33 @@ class ReleaseClassifierTests {
 
   @Test
   fun `isReissue ignores the album itself`() {
-    val deluxe = album("a", "Album (Deluxe)")
-    assertThat(ReleaseClassifier.isReissue(deluxe, listOf(deluxe))).isFalse()
+    val revisited = album("a", "Album Revisited")
+    assertThat(ReleaseClassifier.isReissue(revisited, listOf(revisited))).isFalse()
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = [
+      "Meteora 20th Anniversary Edition", "Meteora (Bonus Edition)", "Wrath (Deluxe Edition)", "Wrath (Special Edition)", "Leftoverture (Expanded Edition)",
+      "Green River (Expanded Edition)", "Fever (Tour Edition)", "Album (Deluxe)", "Album [Remastered 2011]", "Album - Remastered", "Album (Super Deluxe)",
+      "Album (Legacy Edition)", "Album Deluxe Edition", "Album 10th Anniversary Edition",
+    ],
+  )
+  fun `isReissue detects reissues by title alone without the original album in the catalog`(title: String) {
+    assertThat(ReleaseClassifier.isReissueTitle(title)).isTrue()
+    assertThat(ReleaseClassifier.isReissue(album("reissue", title), emptyList())).isTrue()
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = [
+      "You Only Live Twice", "Deluxe", "Special Edition", "Edition", "Anniversary", "The Best Year Of My Life: 1977", "Creedence Clearwater Revival Hit Pac - 5 Series",
+      "Live Through This", "Something Special", "Tour De Force", "Expanded Horizons", "Bonus Round",
+    ],
+  )
+  fun `isReissueTitle ignores ordinary album titles`(title: String) {
+    assertThat(ReleaseClassifier.isReissueTitle(title)).isFalse()
+    assertThat(ReleaseClassifier.isReissue(album("a", title), listOf(album("b", "Other Album")))).isFalse()
   }
 
   @ParameterizedTest
@@ -62,7 +87,7 @@ class ReleaseClassifierTests {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = ["Live Through This", "Live to Win", "Blackwater Park", "Alive", "Deliverance", "Oliver"])
+  @ValueSource(strings = ["Live Through This", "Live to Win", "You Only Live Twice", "Blackwater Park", "Alive", "Deliverance", "Oliver"])
   fun `isLiveTitle ignores studio album titles`(title: String) {
     assertThat(ReleaseClassifier.isLiveTitle(title)).isFalse()
   }

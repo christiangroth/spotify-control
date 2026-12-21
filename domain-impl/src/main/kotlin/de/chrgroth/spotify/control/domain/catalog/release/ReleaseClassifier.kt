@@ -37,22 +37,47 @@ object ReleaseClassifier {
     Regex("""\bin\s+concert\b"""),
   )
 
+  /** Unambiguous reissue words, recognized from the title alone when they appear in a trailing bracket group or dash suffix. */
+  private const val REISSUE_TITLE_WORDS =
+    """edition|deluxe|remaster\w*|anniversary|expanded|bonus|reissue\w*|legacy|collector'?s|super\s+deluxe"""
+
+  /**
+   * Album titles that mark a reissue on their own, without another album with the base title in the catalog, e.g.
+   * "Wrath (Deluxe Edition)", "Leftoverture (Expanded Edition)", "Meteora (Bonus Edition)", "Album - Remastered 2011" or
+   * "Meteora 20th Anniversary Edition". Markers must be whole words in a trailing bracket group / dash suffix, or a
+   * trailing "... Edition" phrase, so that ordinary titles ("Special", "Deluxe") are not matched.
+   */
+  private val REISSUE_TITLE_PATTERNS = listOf(
+    Regex("""[(\[][^()\[\]]*\b(?:$REISSUE_TITLE_WORDS)\b[^()\[\]]*[)\]]$"""),
+    Regex("""\s[-–—]\s+[^-–—]*\b(?:$REISSUE_TITLE_WORDS)\b[^-–—]*$"""),
+    Regex(
+      """\S\s+(?:(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|expanded|special|tour|bonus|collector'?s|limited|legacy|remastered)\s+edition$""",
+    ),
+  )
+
   private const val YEAR_ONLY_DATE_LENGTH = 4
   private const val YEAR_MONTH_DATE_LENGTH = 7
   private const val FULL_DATE_LENGTH = 10
 
   /**
    * Detects reissues (e.g. "Album (Deluxe Edition)", "Album (Live)", "Album Revisited") among an artist's albums: an
-   * album counts as a reissue of another album in [otherAlbums] if its title contains that other album's title plus a
-   * reissue marker word.
+   * album counts as a reissue if its title alone marks it as one ([isReissueTitle]), or if its title contains the title
+   * of another album in [otherAlbums] plus a reissue marker word.
    */
   fun isReissue(album: AppAlbum, otherAlbums: List<AppAlbum>): Boolean {
     val title = album.title?.lowercase() ?: return false
+    if (isReissueTitle(title)) return true
     if (!REISSUE_MARKER.containsMatchIn(title)) return false
     return otherAlbums.any { other ->
       other.id != album.id &&
         other.title?.lowercase()?.let { otherTitle -> otherTitle.isNotBlank() && title.contains(otherTitle) } == true
     }
+  }
+
+  /** Whether the album title alone marks a reissue (see [REISSUE_TITLE_PATTERNS]). */
+  fun isReissueTitle(title: String?): Boolean {
+    val normalized = title?.lowercase()?.trim()?.replace(Regex("""\s+"""), " ") ?: return false
+    return REISSUE_TITLE_PATTERNS.any { it.containsMatchIn(normalized) }
   }
 
   /** Whether the album title alone marks a live release (see [LIVE_TITLE_PATTERNS]). */

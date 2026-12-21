@@ -483,6 +483,22 @@ class SingularityServiceTests {
   }
 
   @Test
+  fun `handle DetectSingularityChallenger is a no-op for a deluxe edition whose original album is not in the catalog`() {
+    every { currentUserResolver.userId() } returns userId
+    val newAlbum = buildAppAlbum("album-2", "Wrath (Deluxe Edition)", "artist-1", "2024-06-01")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-2"))) } returns listOf(newAlbum)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Artist One", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(newAlbum)
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("album-2"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+  }
+
+  @Test
   fun `handle DetectSingularityChallenger stages the artist's own tracks and advances the reviewed watermark`() {
     every { currentUserResolver.userId() } returns userId
     val newAlbum = buildAppAlbum("album-2", "New Album", "artist-1", "2024-06-01")
