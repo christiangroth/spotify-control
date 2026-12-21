@@ -21,6 +21,7 @@ import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPor
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.playlist.AppPlaylistCheckRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
+import de.chrgroth.spotify.control.domain.port.out.catalog.CatalogNotificationPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.SyncTraceRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.infra.DashboardRefreshPort
 import de.chrgroth.spotify.control.domain.port.out.infra.OutboxPort
@@ -54,6 +55,7 @@ class CatalogService(
   private val playbackAggregation: PlaybackAggregationPort,
   private val syncTraceRepository: SyncTraceRepositoryPort,
   private val statsInvalidator: StatsInvalidator,
+  private val catalogNotification: CatalogNotificationPort,
 ) : CatalogPort {
 
   // --- Artist Settings ---
@@ -391,6 +393,7 @@ class CatalogService(
     if (spotifyTotal <= localCount) return false
     val label = artistName?.let { "'$it' ($artistId)" } ?: artistId
     logger.info { "Detected discography gap for artist $label: Spotify reports $spotifyTotal release(s), catalog has $localCount, paging through full discography" }
+    catalogNotification.notifyDiscographyGapDetected(ArtistId(artistId), artistName, spotifyTotal, localCount)
     return true
   }
 

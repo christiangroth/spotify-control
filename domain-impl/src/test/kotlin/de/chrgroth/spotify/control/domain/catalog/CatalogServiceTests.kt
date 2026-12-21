@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.catalog
 
+import de.chrgroth.spotify.control.domain.port.out.catalog.CatalogNotificationPort
 import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.left
 import arrow.core.right
@@ -61,6 +62,8 @@ class CatalogServiceTests {
   private val playbackAggregation: de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort = mockk(relaxed = true)
   private val syncTraceRepository: SyncTraceRepositoryPort = mockk(relaxed = true)
 
+  private val catalogNotification: CatalogNotificationPort = mockk(relaxed = true)
+
   private val adapter = CatalogService(
     spotifyAccessToken, spotifyCatalog,
     appArtistRepository, appTrackRepository, appAlbumRepository,
@@ -70,6 +73,7 @@ class CatalogServiceTests {
     dashboardRefresh, syncController,
     playbackAggregation, syncTraceRepository,
     StatsInvalidator(),
+    catalogNotification,
   )
 
   private val syncTimestamp = Instant.fromEpochSeconds(1)
@@ -696,6 +700,7 @@ class CatalogServiceTests {
     assertThat(result.isRight()).isTrue()
     verify(exactly = 0) { appAlbumRepository.upsertAll(any()) }
     verify { outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextPageUrl, fullScan = true)) }
+    verify(exactly = 1) { catalogNotification.notifyDiscographyGapDetected(ArtistId("artist-1"), "Artist One", 25, 12L) }
   }
 
   @Test
@@ -730,6 +735,7 @@ class CatalogServiceTests {
     assertThat(result.isRight()).isTrue()
     verify(exactly = 0) { outboxPort.enqueue(any()) }
     verify(exactly = 0) { appAlbumRepository.countByAlbumArtistAndTypes(any(), any()) }
+    verify(exactly = 0) { catalogNotification.notifyDiscographyGapDetected(any(), any(), any(), any()) }
   }
 
   @Test
@@ -748,6 +754,7 @@ class CatalogServiceTests {
     assertThat(result.isRight()).isTrue()
     verify { outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextPageUrl, fullScan = true)) }
     verify(exactly = 0) { appAlbumRepository.countByAlbumArtistAndTypes(any(), any()) }
+    verify(exactly = 0) { catalogNotification.notifyDiscographyGapDetected(any(), any(), any(), any()) }
   }
 
   @Test

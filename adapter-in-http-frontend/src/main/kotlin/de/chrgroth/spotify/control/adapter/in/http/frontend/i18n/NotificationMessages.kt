@@ -115,6 +115,9 @@ interface NotificationMessages {
   fun notificationsTypeWeeklyDigest(): String
 
   @Message
+  fun notificationsTypeArtistDiscographyGapDetected(): String
+
+  @Message
   fun notificationsTypeOutboxPartitionPaused(): String
 
   @Message

@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.notification
 
+import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.notification.NotificationContent
 import de.chrgroth.spotify.control.domain.model.notification.NotificationType
 import de.chrgroth.spotify.control.domain.model.notification.PushTestResult
@@ -65,6 +66,19 @@ class UserNotificationAdapterTests {
     assertThat(content.captured.title).isEqualTo("Your week in music (2024-01-15)")
     assertThat(content.captured.body).isEqualTo("60 minute(s) played, top artist: Top Artist, top track: Top Track (Track Artist), most active day: Saturday")
     assertThat(content.captured.link).isEqualTo("/stats")
+  }
+
+  @Test
+  fun `discography gap names the artist and links to the artist catalog`() {
+    adapter.notifyDiscographyGapDetected(ArtistId("artist-1"), "Some Artist", 25, 12L)
+
+    assertThat(content.captured.type).isEqualTo(NotificationType.ARTIST_DISCOGRAPHY_GAP_DETECTED)
+    assertThat(content.captured.body).isEqualTo("'Some Artist': Spotify lists 25 release(s), catalog has 12. Loading the full discography.")
+    assertThat(content.captured.link).isEqualTo("/catalog/artists")
+    assertThat(tag.captured).isEqualTo("discography-gap-artist-1")
+
+    adapter.notifyDiscographyGapDetected(ArtistId("artist-2"), null, 3, 1L)
+    assertThat(content.captured.body).startsWith("'artist-2'")
   }
 
   @Test
