@@ -281,10 +281,15 @@ class PlaylistService(
         return@map
       }
       if (isFirstPage) {
-        playlistRepository.save(Playlist(playlistId, page.tracks))
+        playlistRepository.save(Playlist(playlistId, page.tracks, page.nextOffset))
         statsInvalidator.markPlaylistDirty()
       } else {
-        playlistRepository.appendTracks(playlistId, page.tracks)
+        // A newer sync run for the same playlist restarted from the first page (or this page was already applied by a
+        // retry), so this run is superseded: stop here instead of appending its tracks a second time.
+        if (!playlistRepository.appendTracks(playlistId, page.offset, page.nextOffset, page.tracks)) {
+          logger.info { "Stopping superseded data sync for playlist $playlistId at offset ${page.offset}" }
+          return@map
+        }
         statsInvalidator.markPlaylistDirty()
       }
 

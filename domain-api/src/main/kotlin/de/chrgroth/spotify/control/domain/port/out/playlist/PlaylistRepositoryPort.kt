@@ -13,7 +13,12 @@ interface PlaylistRepositoryPort {
   fun findTrackCounts(): Map<String, Int>
   fun findDistinctArtistIds(): Map<String, Set<ArtistId>>
   fun save(playlist: Playlist)
-  fun appendTracks(playlistId: String, tracks: List<PlaylistTrack>)
+  /**
+   * Appends the tracks of the page at [pageOffset] if the stored playlist currently expects exactly this page, and then
+   * expects [nextPageOffset]. Returns false if the page was not applied, i.e. it belongs to a superseded sync run or was
+   * already applied before.
+   */
+  fun appendTracks(playlistId: String, pageOffset: Int, nextPageOffset: Int?, tracks: List<PlaylistTrack>): Boolean
   fun updateLastSyncTime(playlistId: String, time: kotlin.time.Instant)
   fun setAllSyncInactive()
 }

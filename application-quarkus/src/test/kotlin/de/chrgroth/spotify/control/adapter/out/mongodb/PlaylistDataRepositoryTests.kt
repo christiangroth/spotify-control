@@ -95,11 +95,14 @@ class PlaylistDataRepositoryTests {
       Playlist(
         spotifyPlaylistId = playlistId,
         tracks = listOf(PlaylistTrack(trackId = TrackId("t1"), artistIds = listOf(ArtistId("a1")), albumId = AlbumId("al1"))),
+        syncNextPageOffset = 50,
       ),
     )
 
     playlistRepository.appendTracks(
       playlistId,
+      50,
+      null,
       listOf(
         PlaylistTrack(trackId = TrackId("t2"), artistIds = listOf(ArtistId("a2")), albumId = AlbumId("al2")),
         PlaylistTrack(trackId = TrackId("t3"), artistIds = listOf(ArtistId("a3")), albumId = AlbumId("al3")),
@@ -109,6 +112,25 @@ class PlaylistDataRepositoryTests {
     val found = playlistRepository.findByPlaylistId(playlistId)
     assertThat(found).isNotNull
     assertThat(found!!.numberOfTracks).isEqualTo(3)
+  }
+
+  @Test
+  fun `appendTracks ignores pages that do not match the expected offset`() {
+    val playlistId = "playlist-append-guard-${UUID.randomUUID()}"
+    val firstTrack = PlaylistTrack(trackId = TrackId("t1"), artistIds = listOf(ArtistId("a1")), albumId = AlbumId("al1"))
+    val secondTrack = PlaylistTrack(trackId = TrackId("t2"), artistIds = listOf(ArtistId("a2")), albumId = AlbumId("al2"))
+    playlistRepository.save(Playlist(spotifyPlaylistId = playlistId, tracks = listOf(firstTrack), syncNextPageOffset = 50))
+
+    val applied = playlistRepository.appendTracks(playlistId, 50, null, listOf(secondTrack))
+    val retried = playlistRepository.appendTracks(playlistId, 50, null, listOf(secondTrack))
+    val stale = playlistRepository.appendTracks(playlistId, 100, null, listOf(secondTrack))
+
+    assertThat(applied).isTrue()
+    assertThat(retried).isFalse()
+    assertThat(stale).isFalse()
+    val found = playlistRepository.findByPlaylistId(playlistId)
+    assertThat(found!!.tracks.map { it.trackId }).containsExactly(TrackId("t1"), TrackId("t2"))
+    assertThat(found.syncNextPageOffset).isNull()
   }
 
   @Test

@@ -131,8 +131,7 @@ class PlaylistRepositoryAdapter(
     }
   }
 
-  override fun appendTracks(playlistId: String, tracks: List<PlaylistTrack>) {
-    if (tracks.isEmpty()) return
+  override fun appendTracks(playlistId: String, pageOffset: Int, nextPageOffset: Int?, tracks: List<PlaylistTrack>): Boolean =
     mongoQueryMetrics.timed("spotify_playlist.appendTracks") {
       val trackDocuments = tracks.map { track ->
         Document("trackId", track.trackId.value)
@@ -140,15 +139,16 @@ class PlaylistRepositoryAdapter(
           .append("albumId", track.albumId?.value)
           .append("mainArtistId", track.mainArtistId.value)
       }
+      // Single atomic update guarded by the expected page offset, see Playlist.syncNextPageOffset.
       val result = playlistDocumentRepository.mongoCollection().updateOne(
-        Filters.eq("_id", playlistId),
-        Updates.pushEach("tracks", trackDocuments),
+        Filters.and(Filters.eq("_id", playlistId), Filters.eq(SYNC_NEXT_PAGE_OFFSET_FIELD, pageOffset)),
+        Updates.combine(
+          Updates.pushEach("tracks", trackDocuments),
+          Updates.set(SYNC_NEXT_PAGE_OFFSET_FIELD, nextPageOffset),
+        ),
       )
-      if (result.matchedCount == 0L) {
-        logger.warn { "Playlist document not found for appending tracks: $playlistId" }
-      }
+      result.matchedCount > 0L
     }
-  }
 
   override fun updateLastSyncTime(playlistId: String, time: kotlin.time.Instant) {
     mongoQueryMetrics.timed("spotify_playlist_metadata.updateLastSyncTime") {
@@ -183,6 +183,7 @@ class PlaylistRepositoryAdapter(
   private fun PlaylistDocument.toDomain() = Playlist(
     spotifyPlaylistId = spotifyPlaylistId,
     tracks = tracks.map { it.toDomain() },
+    syncNextPageOffset = syncNextPageOffset,
   )
 
   private fun PlaylistTrackSubdocument.toDomain(): PlaylistTrack {
@@ -201,6 +202,7 @@ class PlaylistRepositoryAdapter(
     id = this@toDocument.spotifyPlaylistId
     spotifyPlaylistId = this@toDocument.spotifyPlaylistId
     tracks = this@toDocument.tracks.map { it.toSubdocument() }
+    syncNextPageOffset = this@toDocument.syncNextPageOffset
   }
 
   private fun PlaylistTrack.toSubdocument() = PlaylistTrackSubdocument().apply {
@@ -221,5 +223,6 @@ class PlaylistRepositoryAdapter(
 
   companion object : KLogging() {
     internal const val SYNC_STATUS_FIELD = "syncStatus"
+    internal const val SYNC_NEXT_PAGE_OFFSET_FIELD = "syncNextPageOffset"
   }
 }

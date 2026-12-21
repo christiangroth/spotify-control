@@ -10,6 +10,7 @@ class PlaylistDocument {
   lateinit var id: String
   lateinit var spotifyPlaylistId: String
   lateinit var tracks: List<PlaylistTrackSubdocument>
+  var syncNextPageOffset: Int? = null
 }
 
 class PlaylistTrackSubdocument {
