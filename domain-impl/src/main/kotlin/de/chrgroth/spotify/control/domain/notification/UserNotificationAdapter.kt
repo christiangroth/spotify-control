@@ -1,9 +1,11 @@
 package de.chrgroth.spotify.control.domain.notification
 
+import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.notification.NotificationContent
 import de.chrgroth.spotify.control.domain.model.notification.NotificationType
 import de.chrgroth.spotify.control.domain.model.playback.aggregation.PlaybackAggregation
 import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
+import de.chrgroth.spotify.control.domain.port.out.catalog.CatalogNotificationPort
 import de.chrgroth.spotify.control.domain.port.out.playback.PlaybackDigestNotificationPort
 import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistCheckNotificationPort
 import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistSyncNotificationPort
@@ -16,7 +18,7 @@ import java.time.DayOfWeek
 @Suppress("Unused")
 class UserNotificationAdapter(
   private val notifications: NotificationService,
-) : PlaylistCheckNotificationPort, PlaylistSyncNotificationPort, AuthNotificationPort, PlaybackDigestNotificationPort {
+) : PlaylistCheckNotificationPort, PlaylistSyncNotificationPort, AuthNotificationPort, PlaybackDigestNotificationPort, CatalogNotificationPort {
 
   override fun notifyCheckPassed(check: AppPlaylistCheck, playlistName: String?) {
     val name = playlistName ?: check.playlistId.value
@@ -69,6 +71,19 @@ class UserNotificationAdapter(
     )
   }
 
+  override fun notifyDiscographyGapDetected(artistId: ArtistId, artistName: String?, spotifyTotal: Int, localCount: Long) {
+    val name = artistName ?: artistId.value
+    notifications.publish(
+      NotificationContent(
+        NotificationType.ARTIST_DISCOGRAPHY_GAP_DETECTED,
+        "Artist discography incomplete",
+        "'$name': Spotify lists $spotifyTotal release(s), catalog has $localCount. Loading the full discography.",
+        ARTISTS_LINK,
+      ),
+      tag = "discography-gap-${artistId.value}",
+    )
+  }
+
   private fun checkTag(check: AppPlaylistCheck) = "playlist-check-${check.playlistId.value}-${check.checkId}"
 
   private fun DayOfWeek.dayName(): String = name.lowercase().replaceFirstChar { it.uppercase() }
@@ -77,6 +92,7 @@ class UserNotificationAdapter(
     private const val CHECKS_LINK = "/playlists/checks"
     private const val PLAYLISTS_LINK = "/playlists"
     private const val STATS_LINK = "/stats"
+    private const val ARTISTS_LINK = "/catalog/artists"
     private const val HOME_LINK = "/"
     private const val SECONDS_PER_MINUTE = 60L
   }

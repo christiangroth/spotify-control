@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.catalog
 
+import de.chrgroth.spotify.control.domain.port.out.catalog.CatalogNotificationPort
 import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.right
 import de.chrgroth.spotify.control.domain.model.user.AccessToken
@@ -46,6 +47,8 @@ class PlaybackEnrichmentServiceTests {
   private val playbackAggregation: de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort = mockk(relaxed = true)
   private val syncTraceRepository: SyncTraceRepositoryPort = mockk(relaxed = true)
 
+  private val catalogNotification: CatalogNotificationPort = mockk(relaxed = true)
+
   private val adapter = CatalogService(
     spotifyAccessToken,
     spotifyCatalog,
@@ -63,6 +66,7 @@ class PlaybackEnrichmentServiceTests {
     playbackAggregation,
     syncTraceRepository,
     StatsInvalidator(),
+    catalogNotification,
   )
 
   private val userId = UserId("user-1")

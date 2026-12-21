@@ -334,8 +334,15 @@ sequenceDiagram
 All catalog sync calls are single-entity (`GET /v1/artists/{id}`, `GET /v1/artists/{id}/albums`,
 `GET /v1/albums/{id}`) — there is no bulk multi-ID sync. Two independent paths feed into the same
 `to-spotify-catalog` partition: on-demand discovery from playback/playlist sync, and a daily job that
-rotates through 1/14th of all syncable artists so a full resync is spread across two weeks instead of
+rotates through 1/28th of all syncable artists so a full resync is spread across four weeks instead of
 happening all at once.
+
+Artist discography paging normally stops at the first page whose albums are all known. To heal gaps
+(e.g. an interrupted earlier sync, or new singles that Spotify lists after more than one page of known
+albums), the first page compares Spotify's `total` (album and single groups) with the number of catalog
+albums of type album/single where the artist is an album artist. If Spotify reports more, the follow-up
+`SyncArtistAlbums` events carry `fullScan=true` and the whole discography is paged through. Releases that
+Spotify counts but cannot be loaded keep such an artist in full-scan mode on every rotation.
 
 ```mermaid
 sequenceDiagram
@@ -353,15 +360,16 @@ sequenceDiagram
     CA->>Outbox: SyncArtistAlbums(artistId) if status is SYNC/SYNC_ASSUMPTION
 
     Note over Sched,CA: Daily at 02:00, rotating partition (ArtistCatalogSyncJob)
-    Sched->>CA: enqueueArtistAlbumsSync(dayOfYear mod 14, totalPartitions=14)
-    CA->>Mongo: select SYNC/SYNC_ASSUMPTION artists in this partition slice (~1/14th per day)
+    Sched->>CA: enqueueArtistAlbumsSync(dayOfYear mod 28, totalPartitions=28)
+    CA->>Mongo: select SYNC/SYNC_ASSUMPTION artists in this partition slice (~1/28th per day)
     CA->>Outbox: SyncArtistAlbums(artistId) per selected artist
 
     Note over Outbox,Mongo: to-spotify-catalog partition (shared by both paths above)
     Outbox->>CA: handle(SyncArtistAlbums)
     CA->>Spotify: GET /v1/artists/{id}/albums (paginated)
     CA->>Outbox: SyncAlbumDetails(albumId) per album not yet in app_album
-    CA->>Outbox: SyncArtistAlbums(artistId, nextUrl) if more pages
+    CA->>Mongo: first page only: count album/single albums of this album artist vs. Spotify total
+    CA->>Outbox: SyncArtistAlbums(artistId, nextUrl, fullScan) if more pages and (new albums on page or fullScan)
 
     Outbox->>CA: handle(SyncAlbumDetails)
     CA->>Spotify: GET /v1/albums/{id} + GET /v1/albums/{id}/tracks (paginated)
@@ -593,7 +601,7 @@ Backend services notify SSE streams via CDI events. The SSE endpoint delivers th
 |------------------------------|-------------------------------------------|-----------------------------------------------|
 | `PlaybackDetectionJob`       | every 20s (playback active) / 5min (inactive) | `FetchPlaybackData` → auto-enqueues `AppendPlaybackData` |
 | `PlaylistSyncJob`            | hourly (at :30)                           | `SyncPlaylistInfo`                            |
-| `ArtistCatalogSyncJob`       | daily at 02:00 (rotating 1/14 partition)  | `SyncArtistAlbums`                            |
+| `ArtistCatalogSyncJob`       | daily at 02:00 (rotating 1/28 partition)  | `SyncArtistAlbums`                            |
 | `UserProfileUpdateJob`       | daily at 04:00                            | `UpdateUserProfile`                           |
 | `PlaybackAggregationJob`     | daily 01:00 / weekly Mon 01:30 / monthly 1st 02:00 / quarterly 02:30 / yearly Jan 1 03:00 | `AggregatePlaybackData` (one per period type) |
 

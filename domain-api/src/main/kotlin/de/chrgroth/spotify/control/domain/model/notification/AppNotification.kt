@@ -15,6 +15,7 @@ enum class NotificationType(val pushDefault: Boolean, val configurable: Boolean 
   PLAYLIST_SYNC_FAILED(pushDefault = true),
   SPOTIFY_LOGIN_INVALID(pushDefault = true),
   WEEKLY_DIGEST(pushDefault = true),
+  ARTIST_DISCOGRAPHY_GAP_DETECTED(pushDefault = true),
   OUTBOX_PARTITION_PAUSED(pushDefault = true),
   OUTBOX_PARTITION_RESUMED(pushDefault = false),
   OUTBOX_TASK_FAILED(pushDefault = true),

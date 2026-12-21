@@ -170,27 +170,37 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
    * payload: "$artistId" for the first page;
    *          "$artistId\n$nextUrl" for subsequent pages.
    */
-  data class SyncArtistAlbums(val artistId: String, val nextUrl: String? = null) : DomainOutboxEvent {
+  /**
+   * Syncs one page of an artist's discography. [fullScan] forces paging through all pages even if a page
+   * contains only known albums (set when a gap between Spotify's total and the local catalog was detected).
+   * payload = artistId | artistId + LF + nextUrl (legacy, no fullScan) | artistId + LF + "fullScan" + LF + nextUrl
+   */
+  data class SyncArtistAlbums(val artistId: String, val nextUrl: String? = null, val fullScan: Boolean = false) : DomainOutboxEvent {
     override val key = KEY
-    override val deduplicationKey = "$KEY:$artistId:${nextUrl ?: ""}"
+    override val deduplicationKey = "$KEY:$artistId:${nextUrl ?: ""}${if (fullScan) ":$FULL_SCAN_MARKER" else ""}"
     override val partition = DomainOutboxPartition.ToSpotifyCatalog
     override val groupId = artistId
     override val serializePayload = when {
-      nextUrl == null -> artistId
-      else -> "$artistId\n$nextUrl"
+      nextUrl == null && !fullScan -> artistId
+      !fullScan -> "$artistId\n$nextUrl"
+      else -> "$artistId\n$FULL_SCAN_MARKER\n${nextUrl ?: ""}"
     }
 
     companion object {
       const val KEY = "SyncArtistAlbums"
+      private const val FULL_SCAN_MARKER = "fullScan"
       fun fromPayload(payload: String): SyncArtistAlbums {
         val newlineIndex = payload.indexOf('\n')
-        return if (newlineIndex < 0) {
-          SyncArtistAlbums(artistId = payload.substringBefore(':'))
+        if (newlineIndex < 0) {
+          return SyncArtistAlbums(artistId = payload.substringBefore(':'))
+        }
+        val artistId = payload.substring(0, newlineIndex).substringBefore(':')
+        val rest = payload.substring(newlineIndex + 1)
+        return if (rest.startsWith("$FULL_SCAN_MARKER\n")) {
+          SyncArtistAlbums(artistId, rest.substringAfter('\n').takeIf { it.isNotEmpty() }, fullScan = true)
         } else {
-          SyncArtistAlbums(
-            artistId = payload.substring(0, newlineIndex).substringBefore(':'),
-            nextUrl = payload.substring(newlineIndex + 1),
-          )
+          // Legacy format: no fullScan flag
+          SyncArtistAlbums(artistId, rest)
         }
       }
     }

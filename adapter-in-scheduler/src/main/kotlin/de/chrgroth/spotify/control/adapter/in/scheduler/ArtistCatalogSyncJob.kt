@@ -22,6 +22,6 @@ class ArtistCatalogSyncJob(
   }
 
   companion object {
-    private const val TOTAL_PARTITIONS = 14
+    private const val TOTAL_PARTITIONS = 28
   }
 }

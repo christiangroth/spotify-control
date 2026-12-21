@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.domain.catalog
 
+import de.chrgroth.spotify.control.domain.port.out.catalog.CatalogNotificationPort
 import de.chrgroth.spotify.control.domain.infra.StatsInvalidator
 import arrow.core.left
 import arrow.core.right
@@ -61,6 +62,8 @@ class CatalogServiceTests {
   private val playbackAggregation: de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort = mockk(relaxed = true)
   private val syncTraceRepository: SyncTraceRepositoryPort = mockk(relaxed = true)
 
+  private val catalogNotification: CatalogNotificationPort = mockk(relaxed = true)
+
   private val adapter = CatalogService(
     spotifyAccessToken, spotifyCatalog,
     appArtistRepository, appTrackRepository, appAlbumRepository,
@@ -70,6 +73,7 @@ class CatalogServiceTests {
     dashboardRefresh, syncController,
     playbackAggregation, syncTraceRepository,
     StatsInvalidator(),
+    catalogNotification,
   )
 
   private val syncTimestamp = Instant.fromEpochSeconds(1)
@@ -678,6 +682,97 @@ class CatalogServiceTests {
     verify { appAlbumRepository.upsertAll(listOf(album2)) }
     verify { outboxPort.enqueue(DomainOutboxEvent.SyncAlbumDetails("album-2")) }
     verify { outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextPageUrl)) }
+  }
+
+  @Test
+  fun `handle SyncArtistAlbums enqueues next page in full scan mode when Spotify total exceeds local count`() {
+    val nextPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    val page = ArtistAlbumsPage(albums = listOf(album1, album2), nextUrl = nextPageUrl, totalAlbums = 25)
+    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns listOf(artist1.copy(syncStatus = ArtistSyncStatus.SYNC))
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyCatalog.getArtistAlbumsPage(accessToken, "artist-1", null) } returns page.right()
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-1"), AlbumId("album-2"))) } returns listOf(album1, album2)
+    every { appAlbumRepository.countByAlbumArtistAndTypes(ArtistId("artist-1"), setOf("album", "single")) } returns 12L
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = adapter.handle(DomainOutboxEvent.SyncArtistAlbums("artist-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { appAlbumRepository.upsertAll(any()) }
+    verify { outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextPageUrl, fullScan = true)) }
+    verify(exactly = 1) { catalogNotification.notifyDiscographyGapDetected(ArtistId("artist-1"), "Artist One", 25, 12L) }
+  }
+
+  @Test
+  fun `handle SyncArtistAlbums keeps short-circuit when Spotify total does not exceed local count`() {
+    val nextPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    val page = ArtistAlbumsPage(albums = listOf(album1, album2), nextUrl = nextPageUrl, totalAlbums = 12)
+    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns emptyList()
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyCatalog.getArtistAlbumsPage(accessToken, "artist-1", null) } returns page.right()
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-1"), AlbumId("album-2"))) } returns listOf(album1, album2)
+    every { appAlbumRepository.countByAlbumArtistAndTypes(ArtistId("artist-1"), setOf("album", "single")) } returns 12L
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = adapter.handle(DomainOutboxEvent.SyncArtistAlbums("artist-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+  }
+
+  @Test
+  fun `handle SyncArtistAlbums keeps short-circuit and skips count when Spotify total is missing`() {
+    val nextPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    val page = ArtistAlbumsPage(albums = listOf(album1, album2), nextUrl = nextPageUrl, totalAlbums = null)
+    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns emptyList()
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyCatalog.getArtistAlbumsPage(accessToken, "artist-1", null) } returns page.right()
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-1"), AlbumId("album-2"))) } returns listOf(album1, album2)
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = adapter.handle(DomainOutboxEvent.SyncArtistAlbums("artist-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+    verify(exactly = 0) { appAlbumRepository.countByAlbumArtistAndTypes(any(), any()) }
+    verify(exactly = 0) { catalogNotification.notifyDiscographyGapDetected(any(), any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle SyncArtistAlbums passes full scan mode on to following pages without recounting`() {
+    val currentPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    val nextPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=20&limit=10"
+    val page = ArtistAlbumsPage(albums = listOf(album1, album2), nextUrl = nextPageUrl, totalAlbums = 25)
+    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns emptyList()
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyCatalog.getArtistAlbumsPage(accessToken, "artist-1", currentPageUrl) } returns page.right()
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-1"), AlbumId("album-2"))) } returns listOf(album1, album2)
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = adapter.handle(DomainOutboxEvent.SyncArtistAlbums("artist-1", currentPageUrl, fullScan = true))
+
+    assertThat(result.isRight()).isTrue()
+    verify { outboxPort.enqueue(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextPageUrl, fullScan = true)) }
+    verify(exactly = 0) { appAlbumRepository.countByAlbumArtistAndTypes(any(), any()) }
+    verify(exactly = 0) { catalogNotification.notifyDiscographyGapDetected(any(), any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle SyncArtistAlbums does not start full scan on a later page of a regular sync`() {
+    val currentPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
+    val nextPageUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=20&limit=10"
+    val page = ArtistAlbumsPage(albums = listOf(album1, album2), nextUrl = nextPageUrl, totalAlbums = 25)
+    every { appArtistRepository.findByArtistIds(setOf(ArtistId("artist-1"))) } returns emptyList()
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyCatalog.getArtistAlbumsPage(accessToken, "artist-1", currentPageUrl) } returns page.right()
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-1"), AlbumId("album-2"))) } returns listOf(album1, album2)
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = adapter.handle(DomainOutboxEvent.SyncArtistAlbums("artist-1", currentPageUrl))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+    verify(exactly = 0) { appAlbumRepository.countByAlbumArtistAndTypes(any(), any()) }
   }
 
   @Test

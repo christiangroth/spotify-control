@@ -254,6 +254,7 @@ class SpotifyDebugResource(
   private fun ArtistAlbumsPage.toJson() = mapOf(
     "albums" to albums.map { it.toJson() },
     "nextUrl" to nextUrl,
+    "totalAlbums" to totalAlbums,
   )
 
   private fun AppTrack.toJson() = mapOf(
