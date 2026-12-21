@@ -61,10 +61,10 @@ so only the browser is genuinely bidirectional:
   <dd><strong>Bidirectional.</strong> Web UI for dashboard, settings, and documentation; the browser sends requests, and the server also pushes live updates to it via Server-Sent Events.</dd>
 
   <dt>Slack</dt>
-  <dd><strong>Outbound.</strong> System notifications (startup/shutdown, outbox partitions, failed tasks) via incoming webhook.</dd>
+  <dd><strong>Outbound.</strong> System lifecycle notifications (startup / shutdown) via incoming webhook.</dd>
 
   <dt>Web Push services</dt>
-  <dd><strong>Outbound.</strong> User notifications (playlist checks, sync failures, invalid login, weekly digest) as encrypted Web Push messages to the push service of each subscribed browser / home screen app (e.g. Apple, Google, Mozilla).</dd>
+  <dd><strong>Outbound.</strong> User notifications (playlist checks, sync failures, invalid login, weekly digest, paused/resumed outbox partitions, permanently failed outbox tasks) as encrypted Web Push messages to the push service of each subscribed browser / home screen app (e.g. Apple, Google, Mozilla).</dd>
 </dl>
 
 ## Technical Context
@@ -124,7 +124,7 @@ The system is composed of the following Gradle modules:
 | `adapter-out-mongodb`   | Repository implementations for MongoDB, including encrypted token storage and all domain collections |
 | `adapter-out-outbox`    | Outbox adapter for writing new tasks into the outbox                              |
 | `adapter-out-scheduler` | Scheduler info provider for the health page                                       |
-| `adapter-out-slack`     | Slack notification adapter for system notifications via incoming webhook |
+| `adapter-out-slack`     | Slack notification adapter for startup / shutdown notifications via incoming webhook |
 | `adapter-out-webpush`   | Web Push adapter delivering user notifications to subscribed browsers / home screen apps |
 | `adapter-out-spotify`   | Spotify API client, token refresh, fixed-interval throttling, rate-limit backoff; all endpoints operate on a single entity per call |
 | `application-quarkus`   | Quarkus application bundling, configuration, and integration tests (`@QuarkusTest`) |
@@ -657,7 +657,7 @@ Architecture documentation (`docs/arc42`), ADRs (`docs/adr`), and release notes 
 |-----|----------|--------------------|
 | Q1-S1 | A developer adds a MongoDB `Document` field to a domain model class | The build fails – domain model classes must not carry infrastructure types |
 | Q2-S1 | A developer adds a direct Spotify HTTP call inside `domain-impl` | The build fails – `adapter-out-spotify` is not in the compile classpath of `domain-impl` |
-| Q3-S1 | A `to-spotify-*` outbox partition receives a 429 response | The partition stops dispatching; a Slack notification is sent; tasks resume automatically once the `Retry-After` duration elapses |
+| Q3-S1 | A `to-spotify-*` outbox partition receives a 429 response | The partition stops dispatching; a user notification (menu + push) is sent; tasks resume automatically once the `Retry-After` duration elapses |
 | Q4-S1 | A developer changes the payload structure of `SyncPlaylistData` | The contract test fails before the change can be merged |
 | Q4-S2 | A developer adds a new business rule to `PlaylistAdapter` | A domain logic test (Layer 1) is added that calls through `PlaylistPort` and verifies the rule using mocked outbound ports |
 | Q5-S1 | A developer needs to replace MongoDB with a different database | Only `adapter-out-mongodb` needs to change; domain and all other adapters are unaffected |

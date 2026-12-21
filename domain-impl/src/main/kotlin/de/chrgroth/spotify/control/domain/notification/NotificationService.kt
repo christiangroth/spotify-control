@@ -16,6 +16,7 @@ import de.chrgroth.spotify.control.domain.model.notification.PushSubscription
 import de.chrgroth.spotify.control.domain.model.notification.PushTestResult
 import de.chrgroth.spotify.control.domain.model.notification.StoredVapidKeys
 import de.chrgroth.spotify.control.domain.model.notification.VapidKeys
+import de.chrgroth.spotify.control.domain.port.`in`.notification.NotificationCleanupPort
 import de.chrgroth.spotify.control.domain.port.`in`.notification.NotificationPort
 import de.chrgroth.spotify.control.domain.port.`in`.notification.PushSettingsPort
 import de.chrgroth.spotify.control.domain.port.out.notification.NotificationRefreshPort
@@ -43,7 +44,7 @@ class NotificationService(
   private val webPush: WebPushPort,
   private val tokenEncryption: TokenEncryptionPort,
   private val refresh: NotificationRefreshPort,
-) : NotificationPort, PushSettingsPort {
+) : NotificationPort, PushSettingsPort, NotificationCleanupPort {
 
   @Volatile
   private var cachedVapidKeys: VapidKeys? = null
@@ -63,7 +64,6 @@ class NotificationService(
         read = false,
       ),
     )
-    notificationRepository.deleteCreatedBefore(now - RETENTION)
     refresh.notifyNotificationsChanged()
     if (!settingsRepository.load().isPushEnabled(content.type)) return PushTestResult(devices = 0, delivered = 0)
     return push(PushMessage(id.value, content.title, content.body, content.link, tag, notificationRepository.countUnread()))
@@ -85,6 +85,16 @@ class NotificationService(
       }
     }
     return PushTestResult(devices = subscriptions.size, delivered = delivered)
+  }
+
+  override fun deleteExpired() {
+    val now = Clock.System.now()
+    val read = notificationRepository.deleteCreatedBefore(now - READ_RETENTION, readOnly = true)
+    val unread = notificationRepository.deleteCreatedBefore(now - UNREAD_RETENTION, readOnly = false)
+    if (read + unread > 0) {
+      logger.info { "Deleted $read read and $unread unread expired notification(s)" }
+      refresh.notifyNotificationsChanged()
+    }
   }
 
   override fun listRecent(): List<AppNotification> = notificationRepository.findRecent(LIST_LIMIT)
@@ -158,6 +168,7 @@ class NotificationService(
     const val NOTIFICATIONS_LINK = "/notifications"
     private const val LIST_LIMIT = 100
     private const val MAX_DEVICE_LABEL_LENGTH = 100
-    private val RETENTION = 90.days
+    private val READ_RETENTION = 7.days
+    private val UNREAD_RETENTION = 90.days
   }
 }

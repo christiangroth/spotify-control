@@ -27,6 +27,7 @@ import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 class NotificationServiceTests {
 
@@ -66,7 +67,6 @@ class NotificationServiceTests {
     assertThat(message.captured.unreadCount).isEqualTo(2)
     assertThat(result.delivered).isEqualTo(2)
     verify { refresh.notifyNotificationsChanged() }
-    verify { notificationRepository.deleteCreatedBefore(any()) }
   }
 
   @Test
@@ -145,6 +145,20 @@ class NotificationServiceTests {
 
     assertThat(service.markRead(AppNotificationId("missing")).leftOrNull()).isEqualTo(NotificationError.NOTIFICATION_NOT_FOUND)
     verify(exactly = 0) { refresh.notifyNotificationsChanged() }
+  }
+
+  @Test
+  fun `cleanup deletes read notifications after 7 days and unread ones after 90 days`() {
+    val readThreshold = slot<Instant>()
+    val unreadThreshold = slot<Instant>()
+    every { notificationRepository.deleteCreatedBefore(capture(readThreshold), true) } returns 3
+    every { notificationRepository.deleteCreatedBefore(capture(unreadThreshold), false) } returns 1
+
+    service.deleteExpired()
+
+    assertThat((Clock.System.now() - readThreshold.captured).inWholeDays).isEqualTo(7)
+    assertThat((Clock.System.now() - unreadThreshold.captured).inWholeDays).isEqualTo(90)
+    verify { refresh.notifyNotificationsChanged() }
   }
 
   @Test

@@ -51,11 +51,13 @@ class NotificationRepositoryAdapter(
     }
   }
 
-  override fun deleteCreatedBefore(threshold: Instant) {
+  override fun deleteCreatedBefore(threshold: Instant, readOnly: Boolean): Long =
     mongoQueryMetrics.timed("app_notification.delete-created-before") {
-      notificationDocumentRepository.mongoCollection().deleteMany(Filters.lt(CREATED_AT_FIELD, threshold.toJavaInstant()))
+      val olderThan = Filters.lt(CREATED_AT_FIELD, threshold.toJavaInstant())
+      notificationDocumentRepository.mongoCollection()
+        .deleteMany(if (readOnly) Filters.and(olderThan, Filters.eq(READ_FIELD, true)) else olderThan)
+        .deletedCount
     }
-  }
 
   private fun AppNotification.toDocument() = NotificationDocument().also {
     it.id = id.value
