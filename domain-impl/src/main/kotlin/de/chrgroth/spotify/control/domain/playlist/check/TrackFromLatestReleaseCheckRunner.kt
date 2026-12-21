@@ -13,6 +13,7 @@ import de.chrgroth.spotify.control.domain.model.playlist.Playlist
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckViolation
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistId
 import de.chrgroth.spotify.control.domain.catalog.release.ReleaseClassifier
+import de.chrgroth.spotify.control.domain.catalog.release.TrackTitleNormalizer
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistInfo
 import de.chrgroth.spotify.control.domain.model.user.AccessToken
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
@@ -33,7 +34,7 @@ class TrackFromLatestReleaseCheckRunner(
 ) : PlaylistCheckRunner {
 
   override val checkId = "track-from-latest-release"
-  override val displayName = "Track From Latest Release"
+  override val displayName = "Track From Original Release"
 
   override fun run(
     playlistId: String,
@@ -94,57 +95,97 @@ class TrackFromLatestReleaseCheckRunner(
     val albumsByArtistId: Map<ArtistId, List<AppAlbum>> = artistIds.associateWith { albumsGroupedByArtistId[it].orEmpty() }
 
     val allAlbumIds = albumsByArtistId.values.flatten().map { it.id }.toSet()
-    val albumById: Map<AlbumId, AppAlbum> = albumsByArtistId.values.flatten().associateBy { it.id }
     val tracksGroupedByAlbumId = appTrackRepository.findByAlbumIds(allAlbumIds).filter { it.albumId != null }.groupBy { it.albumId!! }
-    val tracksByAlbumId: Map<AlbumId, List<AppTrack>> = allAlbumIds.associateWith { tracksGroupedByAlbumId[it].orEmpty() }
+    val catalog = ReleaseCatalog(albumsByArtistId, tracksGroupedByAlbumId)
 
     return playlist.tracks
       .withIndex()
       .mapNotNull { (position, playlistTrack) ->
         val currentTrack = currentTracksById[playlistTrack.trackId] ?: return@mapNotNull null
-        buildViolation(position, currentTrack, albumsByArtistId, albumById, tracksByAlbumId)
+        buildViolation(position, currentTrack, catalog)
       }
   }
 
-  private fun buildViolation(
-    position: Int,
-    currentTrack: AppTrack,
-    albumsByArtistId: Map<ArtistId, List<AppAlbum>>,
-    albumById: Map<AlbumId, AppAlbum>,
-    tracksByAlbumId: Map<AlbumId, List<AppTrack>>,
-  ): TrackViolation? {
-    val artistAlbumIds = albumsByArtistId[currentTrack.artistId]?.map { it.id }?.toSet() ?: return null
-    val discoveredCandidates = tracksByAlbumId
-      .filterKeys { it in artistAlbumIds }
-      .values
-      .flatten()
-      .filter { t -> t.id == currentTrack.id || t.title.equals(currentTrack.title, ignoreCase = true) }
-      .mapNotNull { t -> t.albumId?.let { albumById[it] }?.let { album -> t to album } }
+  /**
+   * Decides which release a playlist track should come from: the *original* release of the song. Candidates are all
+   * tracks of the same artist with the same normalized title ([TrackTitleNormalizer]); live, compilation and reissue
+   * releases are never a target (see [Release.neverTarget]); among the rest the highest [Release.rank] wins
+   * (album > EP > single), then the earliest release date. No violation if nothing eligible exists (e.g. a song only on
+   * a deluxe edition) or if the current track's release is eligible and ties with the winner.
+   */
+  private fun buildViolation(position: Int, currentTrack: AppTrack, catalog: ReleaseCatalog): TrackViolation? {
+    val discoveredCandidates = catalog.candidates(currentTrack.artistId, TrackTitleNormalizer.normalize(currentTrack.title))
 
     // Seed the current track's own album directly: it may be missing from discoveredCandidates if the
     // album's track listing hasn't picked it up yet, which would otherwise let a reissue win by default.
-    val currentAlbum = currentTrack.albumId?.let { albumById[it] }
-    val candidates = if (currentAlbum != null && discoveredCandidates.none { (t, _) -> t.id == currentTrack.id }) {
-      discoveredCandidates + (currentTrack to currentAlbum)
+    val currentRelease = currentTrack.albumId?.let { catalog.release(it) }
+    val candidates = if (currentRelease != null && discoveredCandidates.none { it.track.id == currentTrack.id }) {
+      discoveredCandidates + Candidate(currentTrack, currentRelease)
     } else {
       discoveredCandidates
     }
 
-    if (candidates.size <= 1) return null
+    val best = candidates.filterNot { it.release.neverTarget }.reduceOrNull { a, b -> if (CANDIDATE_COMPARATOR.compare(b, a) < 0) b else a } ?: return null
+    val isAlreadyBest = best.release.album.id == currentTrack.albumId ||
+      (currentRelease != null && !currentRelease.neverTarget && RELEASE_COMPARATOR.compare(currentRelease, best.release) == 0)
 
-    val eligibleCandidates = candidates.filterNot { (_, album) -> ReleaseClassifier.isReissue(album, candidates.map { it.second }) }
-    val (bestTrack, bestAlbum) = eligibleCandidates.ifEmpty { candidates }.maxWith(ALBUM_COMPARATOR)
-    val currentAlbumTitle = currentTrack.albumId?.let { albumById[it]?.title }
+    val currentAlbumTitle = currentRelease?.album?.title
       ?: currentTrack.albumName
       ?: "Unknown Album"
     val artistName = currentTrack.artistName ?: "Unknown Artist"
     return TrackViolation(
       position = position,
       oldTrackId = currentTrack.id.value,
-      newTrackId = bestTrack.id.value,
-      message = "$artistName – ${currentTrack.title} ($currentAlbumTitle → ${bestAlbum.title ?: "Unknown Album"})",
-    ).takeIf { currentTrack.albumId != bestAlbum.id }
+      newTrackId = best.track.id.value,
+      message = "$artistName – ${currentTrack.title} ($currentAlbumTitle → ${best.release.album.title ?: "Unknown Album"})",
+    ).takeUnless { isAlreadyBest }
   }
+
+  /** Per-run lookup over the batch-loaded catalog data; classifies each album and normalizes each title only once. */
+  private class ReleaseCatalog(
+    private val albumsByArtistId: Map<ArtistId, List<AppAlbum>>,
+    private val tracksByAlbumId: Map<AlbumId, List<AppTrack>>,
+  ) {
+    private val albumById: Map<AlbumId, AppAlbum> = albumsByArtistId.values.flatten().associateBy { it.id }
+    private val releaseByAlbumId = HashMap<AlbumId, Release>()
+    private val candidatesByArtistId = HashMap<ArtistId, Map<String, List<Candidate>>>()
+
+    fun release(albumId: AlbumId): Release? = albumById[albumId]?.let { releaseOf(it) }
+
+    private fun releaseOf(album: AppAlbum): Release = releaseByAlbumId.getOrPut(album.id) { classify(album) }
+
+    fun candidates(artistId: ArtistId, normalizedTitle: String): List<Candidate> =
+      candidatesByArtistId.getOrPut(artistId) {
+        albumsByArtistId[artistId].orEmpty()
+          .flatMap { album -> tracksByAlbumId[album.id].orEmpty().map { track -> Candidate(track, releaseOf(album)) } }
+          .groupBy { TrackTitleNormalizer.normalize(it.track.title) }
+      }[normalizedTitle].orEmpty()
+
+    private fun classify(album: AppAlbum): Release {
+      val albumTracks = tracksByAlbumId[album.id].orEmpty()
+      val neverTarget = album.type.equals(TYPE_COMPILATION, ignoreCase = true) ||
+        ReleaseClassifier.isReissue(album, album.artistId?.let { albumsByArtistId[it] }.orEmpty()) ||
+        ReleaseClassifier.isLiveTitle(album.title) ||
+        albumTracks.count { LIVE_TRACK_MARKER.containsMatchIn(it.title.lowercase()) } * 2 > albumTracks.size
+      return Release(album, rank(album, albumTracks.size), neverTarget)
+    }
+
+    private fun rank(album: AppAlbum, knownTrackCount: Int): Int = when (album.type?.lowercase()) {
+      TYPE_ALBUM -> RANK_ALBUM
+      TYPE_EP -> RANK_EP
+      TYPE_SINGLE -> if ((album.totalTracks ?: knownTrackCount) >= EP_MIN_TRACKS) RANK_EP else RANK_SINGLE
+      else -> RANK_OTHER
+    }
+  }
+
+  /**
+   * @property rank album > EP > single > anything else.
+   * @property neverTarget compilations, live releases and reissues (remaster, deluxe, revisited, ...) never replace
+   * another version of a song, but are themselves replaced by the original.
+   */
+  private data class Release(val album: AppAlbum, val rank: Int, val neverTarget: Boolean)
+
+  private data class Candidate(val track: AppTrack, val release: Release)
 
   private data class TrackViolation(
     val position: Int,
@@ -158,38 +199,33 @@ class TrackFromLatestReleaseCheckRunner(
 
   companion object : KLogging() {
     /**
-     * Compares two (track, album) pairs: album type "album" beats "single"/"ep", then newest release wins.
+     * Spotify has no "ep" album type: EPs are delivered as `album_type == "single"`. Spotify's own definition is that a
+     * release with 4 to 6 tracks (or under 30 minutes) is an EP, so a single release with at least this many tracks
+     * ranks as an EP.
      */
-    private val ALBUM_COMPARATOR = Comparator<Pair<AppTrack, AppAlbum>> { a, b ->
-      val priorityA = albumTypePriority(a.second.type)
-      val priorityB = albumTypePriority(b.second.type)
-      if (priorityA != priorityB) {
-        priorityA.compareTo(priorityB)
-      } else {
-        compareReleaseDates(a.second.releaseDate, b.second.releaseDate)
-      }
+    const val EP_MIN_TRACKS = 4
+
+    private const val TYPE_ALBUM = "album"
+    private const val TYPE_EP = "ep"
+    private const val TYPE_SINGLE = "single"
+    private const val TYPE_COMPILATION = "compilation"
+
+    private const val RANK_ALBUM = 3
+    private const val RANK_EP = 2
+    private const val RANK_SINGLE = 1
+    private const val RANK_OTHER = 0
+
+    /** Track titles like "Song - Live", "Song (Live at Wacken)" or "Song [Live]". */
+    private val LIVE_TRACK_MARKER = Regex("(?:[-–—]\\s*|[(\\[]\\s*)live\\b")
+
+    /** Better release first: higher rank, then earlier release date (compared at the shared precision). */
+    private val RELEASE_COMPARATOR = Comparator<Release> { a, b ->
+      if (a.rank != b.rank) b.rank.compareTo(a.rank) else ReleaseClassifier.compareReleaseDates(a.album, b.album)
     }
 
-    private fun albumTypePriority(type: String?): Int = when (type?.lowercase()) {
-      "album" -> 2
-      "single", "ep" -> 1
-      else -> 0
+    /** Like [RELEASE_COMPARATOR], with the album id as a deterministic tie-breaker. */
+    private val CANDIDATE_COMPARATOR = Comparator<Candidate> { a, b ->
+      RELEASE_COMPARATOR.compare(a.release, b.release).takeIf { it != 0 } ?: a.release.album.id.value.compareTo(b.release.album.id.value)
     }
-
-    private fun compareReleaseDates(dateA: String?, dateB: String?): Int = when {
-      dateA == null && dateB == null -> 0
-      dateA == null -> -1
-      dateB == null -> 1
-      else -> padReleaseDate(dateA).compareTo(padReleaseDate(dateB))
-    }
-
-    private fun padReleaseDate(date: String): String = when (date.length) {
-      YEAR_ONLY_DATE_LENGTH -> "$date-01-01"
-      YEAR_MONTH_DATE_LENGTH -> "$date-01"
-      else -> date
-    }
-
-    private const val YEAR_ONLY_DATE_LENGTH = 4
-    private const val YEAR_MONTH_DATE_LENGTH = 7
   }
 }
