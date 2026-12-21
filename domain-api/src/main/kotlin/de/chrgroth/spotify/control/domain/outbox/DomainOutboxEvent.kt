@@ -173,10 +173,7 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
   /**
    * Syncs one page of an artist's discography. [fullScan] forces paging through all pages even if a page
    * contains only known albums (set when a gap between Spotify's total and the local catalog was detected).
-   * payload = artistId | "$artistId
-$nextUrl" (legacy, no fullScan) | "$artistId
-$fullScan
-$nextUrl"
+   * payload = artistId | artistId + LF + nextUrl (legacy, no fullScan) | artistId + LF + "fullScan" + LF + nextUrl
    */
   data class SyncArtistAlbums(val artistId: String, val nextUrl: String? = null, val fullScan: Boolean = false) : DomainOutboxEvent {
     override val key = KEY
@@ -185,28 +182,22 @@ $nextUrl"
     override val groupId = artistId
     override val serializePayload = when {
       nextUrl == null && !fullScan -> artistId
-      !fullScan -> "$artistId
-$nextUrl"
-      else -> "$artistId
-$FULL_SCAN_MARKER
-${nextUrl ?: ""}"
+      !fullScan -> "$artistId\n$nextUrl"
+      else -> "$artistId\n$FULL_SCAN_MARKER\n${nextUrl ?: ""}"
     }
 
     companion object {
       const val KEY = "SyncArtistAlbums"
       private const val FULL_SCAN_MARKER = "fullScan"
       fun fromPayload(payload: String): SyncArtistAlbums {
-        val newlineIndex = payload.indexOf('
-')
+        val newlineIndex = payload.indexOf('\n')
         if (newlineIndex < 0) {
           return SyncArtistAlbums(artistId = payload.substringBefore(':'))
         }
         val artistId = payload.substring(0, newlineIndex).substringBefore(':')
         val rest = payload.substring(newlineIndex + 1)
-        return if (rest.startsWith("$FULL_SCAN_MARKER
-")) {
-          SyncArtistAlbums(artistId, rest.substringAfter('
-').takeIf { it.isNotEmpty() }, fullScan = true)
+        return if (rest.startsWith("$FULL_SCAN_MARKER\n")) {
+          SyncArtistAlbums(artistId, rest.substringAfter('\n').takeIf { it.isNotEmpty() }, fullScan = true)
         } else {
           // Legacy format: no fullScan flag
           SyncArtistAlbums(artistId, rest)

@@ -82,8 +82,7 @@ class DomainOutboxContractTests {
   @Test
   fun `SyncArtistAlbums parses legacy payload with nextUrl as non-full-scan`() {
     val nextUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
-    val restored = DomainOutboxEvent.fromKey(DomainOutboxEvent.SyncArtistAlbums.KEY, "artist-1
-$nextUrl")
+    val restored = DomainOutboxEvent.fromKey(DomainOutboxEvent.SyncArtistAlbums.KEY, "artist-1\n$nextUrl")
     assertThat(restored).isEqualTo(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl, fullScan = false))
   }
 
@@ -91,8 +90,7 @@ $nextUrl")
   fun `SyncArtistAlbums keeps legacy payload format for non-full-scan events`() {
     val nextUrl = "https://api.spotify.com/v1/artists/artist-1/albums?offset=10&limit=10"
     assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1").serializePayload).isEqualTo("artist-1")
-    assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl).serializePayload).isEqualTo("artist-1
-$nextUrl")
+    assertThat(DomainOutboxEvent.SyncArtistAlbums("artist-1", nextUrl).serializePayload).isEqualTo("artist-1\n$nextUrl")
   }
 
   @Test
