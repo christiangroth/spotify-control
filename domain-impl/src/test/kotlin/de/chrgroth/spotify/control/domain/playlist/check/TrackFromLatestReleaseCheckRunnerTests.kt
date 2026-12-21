@@ -59,10 +59,19 @@ class TrackFromLatestReleaseCheckRunnerTests {
     lastSync = Instant.fromEpochMilliseconds(0),
   )
 
-  private fun buildAppAlbum(albumId: String, type: String? = "album", releaseDate: String? = "2020-01-01", title: String? = albumId) = AppAlbum(
+  private fun buildAppAlbum(
+    albumId: String,
+    type: String? = "album",
+    releaseDate: String? = "2020-01-01",
+    title: String? = albumId,
+    totalTracks: Int? = null,
+    releaseDatePrecision: String? = null,
+  ) = AppAlbum(
     id = AlbumId(albumId),
     type = type,
     releaseDate = releaseDate,
+    releaseDatePrecision = releaseDatePrecision,
+    totalTracks = totalTracks,
     title = title,
     artistId = artistId,
     lastSync = Instant.fromEpochMilliseconds(0),
@@ -97,180 +106,378 @@ class TrackFromLatestReleaseCheckRunnerTests {
     assertThat(result.violations.map { it.message }).isEmpty()
   }
 
+  private fun givenCatalog(current: AppTrack, vararg releases: Pair<AppAlbum, List<AppTrack>>) {
+    every { appTrackRepository.findByTrackIds(setOf(current.id)) } returns listOf(current)
+    albumsByArtist[artistId] = releases.map { it.first }
+    releases.forEach { (album, tracks) -> tracksByAlbum[album.id] = tracks }
+  }
+
+  private fun violationsFor(current: AppTrack): List<String> =
+    runner.run(playlistId, buildPlaylist(buildPlaylistTrack(current.id.value, current.albumId?.value)), null, emptyList()).violations.map { it.message }
+
   @Test
-  fun `run returns no violations when track is already on the best album`() {
-    val track = buildPlaylistTrack("t1", "album-new")
-    val appTrackOld = buildAppTrack("t1-old", "Song A", "album-old")
-    val appTrackNew = buildAppTrack("t1", "Song A", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album")
-    val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01", title = "New Album")
+  fun `run returns no violations when track is already on the original album`() {
+    val current = buildAppTrack("t1", "Song A", "album-old")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album") to listOf(current),
+      buildAppAlbum("album-new", releaseDate = "2021-01-01", title = "New Album") to listOf(buildAppTrack("t2", "Song A", "album-new")),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackNew)
-    albumsByArtist[artistId] = listOf(albumOld, albumNew)
-    tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld)
-    tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
-
-    assertThat(result.succeeded).isTrue()
-    assertThat(result.violations.map { it.message }).isEmpty()
+    assertThat(violationsFor(current)).isEmpty()
   }
 
   @Test
-  fun `run reports violation when newer album release exists`() {
-    val track = buildPlaylistTrack("t1", "album-old")
-    val appTrackOld = buildAppTrack("t1", "Song A", "album-old")
-    val appTrackNew = buildAppTrack("t2", "Song A", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album")
-    val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01", title = "New Album")
+  fun `run prefers the earlier album over a later album with the same song`() {
+    val current = buildAppTrack("t2", "Song A", "album-new")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album") to listOf(buildAppTrack("t1", "Song A", "album-old")),
+      buildAppAlbum("album-new", releaseDate = "2021-01-01", title = "New Album") to listOf(current),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOld)
-    albumsByArtist[artistId] = listOf(albumOld, albumNew)
-    tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld)
-    tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
+    val result = runner.run(playlistId, buildPlaylist(buildPlaylistTrack("t2", "album-new")), null, emptyList())
 
     assertThat(result.succeeded).isFalse()
-    assertThat(result.violations.map { it.message }).containsExactly("Artist A – Song A (Old Album → New Album)")
+    assertThat(result.violations.map { it.message }).containsExactly("Artist A – Song A (New Album → Old Album)")
+    assertThat(result.violations.map { it.id }).containsExactly("t2@0")
     assertThat(result.checkId).isEqualTo("$playlistId:track-from-latest-release")
   }
 
   @Test
-  fun `run prefers album type over single`() {
-    val track = buildPlaylistTrack("t1", "single-album")
-    val appTrackOnSingle = buildAppTrack("t1", "Song A", "single-album")
-    val appTrackOnAlbum = buildAppTrack("t2", "Song A", "full-album")
-    val singleAlbum = buildAppAlbum("single-album", type = "single", releaseDate = "2022-01-01", title = "Single Release")
-    val fullAlbum = buildAppAlbum("full-album", type = "album", releaseDate = "2020-01-01", title = "Full Album")
+  fun `run replaces a single with the later album`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("album", releaseDate = "2020-01-01", title = "Debut") to listOf(buildAppTrack("t2", "Song A", "album")),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOnSingle)
-    albumsByArtist[artistId] = listOf(singleAlbum, fullAlbum)
-    tracksByAlbum[AlbumId("single-album")] = listOf(appTrackOnSingle)
-    tracksByAlbum[AlbumId("full-album")] = listOf(appTrackOnAlbum)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
-
-    assertThat(result.succeeded).isFalse()
-    assertThat(result.violations.map { it.message }).containsExactly("Artist A – Song A (Single Release → Full Album)")
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Song A → Debut)")
   }
 
   @Test
-  fun `run ignores a later deluxe edition reissue of the current album`() {
-    val track = buildPlaylistTrack("t1", "album-original")
-    val appTrackOriginal = buildAppTrack("t1", "Song A", "album-original")
-    val appTrackReissue = buildAppTrack("t2", "Song A", "album-deluxe")
-    val albumOriginal = buildAppAlbum("album-original", releaseDate = "2020-01-01", title = "Album")
-    val albumDeluxe = buildAppAlbum("album-deluxe", releaseDate = "2022-01-01", title = "Album (Deluxe Edition)")
+  fun `run replaces a single with the later EP`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A", totalTracks = 2) to listOf(current),
+      buildAppAlbum("ep", type = "single", releaseDate = "2019-06-01", title = "Songs - EP", totalTracks = 4) to listOf(buildAppTrack("t2", "Song A", "ep")),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOriginal)
-    albumsByArtist[artistId] = listOf(albumOriginal, albumDeluxe)
-    tracksByAlbum[AlbumId("album-original")] = listOf(appTrackOriginal)
-    tracksByAlbum[AlbumId("album-deluxe")] = listOf(appTrackReissue)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
-
-    assertThat(result.succeeded).isTrue()
-    assertThat(result.violations.map { it.message }).isEmpty()
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Song A → Songs - EP)")
   }
 
   @Test
-  fun `run ignores a live reissue but still reports a genuine newer album`() {
-    val track = buildPlaylistTrack("t1", "album-old")
-    val appTrackOld = buildAppTrack("t1", "Song A", "album-old")
-    val appTrackNew = buildAppTrack("t2", "Song A", "album-new")
-    val appTrackReissue = buildAppTrack("t3", "Song A", "album-live")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album")
-    val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01", title = "Genuine New Album")
-    val albumReissue = buildAppAlbum("album-live", releaseDate = "2023-01-01", title = "Old Album (Live)")
+  fun `run detects an EP from the known catalog tracks when total tracks are missing`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    val epTracks = listOf("Song A", "Song B", "Song C", "Song D").mapIndexed { i, title -> buildAppTrack("ep-$i", title, "ep") }
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A") to listOf(current),
+      buildAppAlbum("ep", type = "single", releaseDate = "2019-06-01", title = "Songs") to epTracks,
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOld)
-    albumsByArtist[artistId] = listOf(albumOld, albumNew, albumReissue)
-    tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld)
-    tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew)
-    tracksByAlbum[AlbumId("album-live")] = listOf(appTrackReissue)
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Song A → Songs)")
+  }
 
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
+  @Test
+  fun `run treats a single release with three tracks as a single and prefers the earliest single`() {
+    val current = buildAppTrack("t1", "Song A", "maxi")
+    givenCatalog(
+      current,
+      buildAppAlbum("first", type = "single", releaseDate = "2018-01-01", title = "First Single", totalTracks = 1) to listOf(buildAppTrack("t2", "Song A", "first")),
+      buildAppAlbum("maxi", type = "single", releaseDate = "2019-01-01", title = "Maxi Single", totalTracks = 3) to listOf(current),
+    )
 
-    assertThat(result.succeeded).isFalse()
-    assertThat(result.violations.map { it.message }).containsExactly("Artist A – Song A (Old Album → Genuine New Album)")
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Maxi Single → First Single)")
+  }
+
+  @Test
+  fun `run replaces an EP with the later album`() {
+    val current = buildAppTrack("t1", "Song A", "ep")
+    givenCatalog(
+      current,
+      buildAppAlbum("ep", type = "single", releaseDate = "2019-01-01", title = "Songs Of The Dusk - EP", totalTracks = 5) to listOf(current),
+      buildAppAlbum("album", releaseDate = "2021-01-01", title = "Full Album") to listOf(buildAppTrack("t2", "Song A", "album")),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Songs Of The Dusk - EP → Full Album)")
+  }
+
+  @Test
+  fun `run replaces a remastered track with the original recording`() {
+    val current = buildAppTrack("t2", "Hells Bells - Remastered 2003", "remaster")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "1980-07-25", title = "Back In Black") to listOf(buildAppTrack("t1", "Hells Bells", "original")),
+      buildAppAlbum("remaster", releaseDate = "2003-03-04", title = "Back In Black (Remastered)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Hells Bells - Remastered 2003 (Back In Black (Remastered) → Back In Black)")
+  }
+
+  @Test
+  fun `run never replaces the original with a later remaster even if it is the only album`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "1990-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("best", releaseDate = "2010-01-01", title = "Song A (2010 Remaster)") to listOf(buildAppTrack("t2", "Song A - 2010 Remaster", "best")),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run replaces a deluxe edition track with the standard edition`() {
+    val current = buildAppTrack("t2", "Song A", "album-deluxe")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-original", releaseDate = "2020-01-01", title = "Album") to listOf(buildAppTrack("t1", "Song A", "album-original")),
+      buildAppAlbum("album-deluxe", releaseDate = "2022-01-01", title = "Album (Deluxe Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album (Deluxe Edition) → Album)")
+  }
+
+  @Test
+  fun `run replaces an expanded edition track with the original album`() {
+    val current = buildAppTrack("t2", "Bomber", "expanded")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "1979-10-27", title = "Bomber") to listOf(buildAppTrack("t1", "Bomber", "original")),
+      buildAppAlbum("expanded", releaseDate = "2005-01-01", title = "Bomber (Expanded Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Bomber (Bomber (Expanded Edition) → Bomber)")
+  }
+
+  @Test
+  fun `run prefers the standard edition over a deluxe edition released on the same day`() {
+    val current = buildAppTrack("t2", "Song A", "album-deluxe")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-deluxe", releaseDate = "2020-01-01", title = "Album (Deluxe)") to listOf(current),
+      buildAppAlbum("album-original", releaseDate = "2020-01-01", title = "Album") to listOf(buildAppTrack("t1", "Song A", "album-original")),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album (Deluxe) → Album)")
+  }
+
+  @Test
+  fun `run keeps the standard edition when a deluxe edition was released on the same day`() {
+    val current = buildAppTrack("t1", "Song A", "album-original")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-original", releaseDate = "2020-01-01", title = "Album") to listOf(current),
+      buildAppAlbum("album-deluxe", releaseDate = "2020-01-01", title = "Album (Deluxe)") to listOf(buildAppTrack("t2", "Song A", "album-deluxe")),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run keeps a song that only exists on a deluxe edition`() {
+    val current = buildAppTrack("t3", "Bonus Song", "album-deluxe")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-original", releaseDate = "2020-01-01", title = "Album") to listOf(buildAppTrack("t1", "Song A", "album-original")),
+      buildAppAlbum("album-deluxe", releaseDate = "2022-01-01", title = "Album (Deluxe Edition)") to
+        listOf(buildAppTrack("t2", "Song A", "album-deluxe"), current),
+      buildAppAlbum("album-anniversary", releaseDate = "2030-01-01", title = "Album (10th Anniversary)") to
+        listOf(buildAppTrack("t4", "Bonus Song", "album-anniversary")),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run replaces a revisited album track with the original and never the other way round`() {
+    val original = buildAppTrack("t1", "Song A", "original")
+    val revisited = buildAppTrack("t2", "Song A", "revisited")
+    givenCatalog(
+      revisited,
+      buildAppAlbum("original", releaseDate = "2017-01-01", title = "Lykaia") to listOf(original),
+      buildAppAlbum("revisited", releaseDate = "2018-01-01", title = "Lykaia Revisited") to listOf(revisited),
+    )
+
+    assertThat(violationsFor(revisited)).containsExactly("Artist A – Song A (Lykaia Revisited → Lykaia)")
+
+    every { appTrackRepository.findByTrackIds(setOf(original.id)) } returns listOf(original)
+    assertThat(violationsFor(original)).isEmpty()
+  }
+
+  @Test
+  fun `run never targets a live album recognized by its title`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2005-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("live", releaseDate = "2021-01-01", title = "Live in Lockdown") to listOf(buildAppTrack("t2", "Song A", "live")),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run never targets a live album recognized by its track titles`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2005-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("live", releaseDate = "2007-01-01", title = "The Roundhouse Tapes") to listOf(
+        buildAppTrack("t2", "Song A", "live"),
+        buildAppTrack("t3", "Song B - Live", "live"),
+        buildAppTrack("t4", "Song C (Live at The Roundhouse)", "live"),
+      ),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run does not merge a live track with the studio version`() {
+    val current = buildAppTrack("t2", "Song A - Live", "live")
+    givenCatalog(
+      current,
+      buildAppAlbum("studio", releaseDate = "2001-01-01", title = "Blackwater Park") to listOf(buildAppTrack("t1", "Song A", "studio")),
+      buildAppAlbum("live", releaseDate = "2007-01-01", title = "The Roundhouse Tapes") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run never targets a compilation`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "1995-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("hits", type = "compilation", releaseDate = "2009-01-01", title = "Greatest Hits") to listOf(buildAppTrack("t2", "Song A", "hits")),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run replaces a compilation track with the original album`() {
+    val current = buildAppTrack("t2", "Everlong", "hits")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "1997-05-20", title = "The Colour And The Shape") to listOf(buildAppTrack("t1", "Everlong", "original")),
+      buildAppAlbum("hits", type = "compilation", releaseDate = "2009-11-03", title = "Greatest Hits") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Everlong (Greatest Hits → The Colour And The Shape)")
+  }
+
+  @Test
+  fun `run replaces a track from another artist's compilation with the original`() {
+    val current = buildAppTrack("t2", "Song A", "various-artists").copy(albumName = "Various Hits")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "1997-05-20", title = "Original Album") to listOf(buildAppTrack("t1", "Song A", "original")),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Various Hits → Original Album)")
+  }
+
+  @Test
+  fun `run reports no violation for two releases with the same title and date`() {
+    val current = buildAppTrack("t2", "Toxicity", "toxicity-2")
+    givenCatalog(
+      current,
+      buildAppAlbum("toxicity-1", releaseDate = "2001-09-04", title = "Toxicity") to listOf(buildAppTrack("t1", "Toxicity", "toxicity-1")),
+      buildAppAlbum("toxicity-2", releaseDate = "2001-09-04", title = "Toxicity") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run reports no violation for releases of the same rank and date`() {
+    val current = buildAppTrack("t2", "Song A", "b")
+    givenCatalog(
+      current,
+      buildAppAlbum("a", type = "single", releaseDate = "2020-05-01", title = "Single A", totalTracks = 1) to listOf(buildAppTrack("t1", "Song A", "a")),
+      buildAppAlbum("b", type = "single", releaseDate = "2020-05-01", title = "Single B", totalTracks = 2) to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run matches tracks by normalized title`() {
+    val current = buildAppTrack("t2", "Song A - Radio Edit", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("album", releaseDate = "2020-01-01", title = "Album") to listOf(buildAppTrack("t1", "song a (album version)", "album")),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A - Radio Edit (Song A → Album)")
   }
 
   @Test
   fun `run ignores a deluxe edition reissue even when original album track listing has not synced the current track yet`() {
-    val track = buildPlaylistTrack("t1", "album-original")
-    val appTrackOriginal = buildAppTrack("t1", "Cirice", "album-original")
-    val appTrackReissue = buildAppTrack("t2", "Cirice", "album-deluxe")
-    val albumOriginal = buildAppAlbum("album-original", releaseDate = "2014-08-15", title = "Meliora")
-    val albumDeluxe = buildAppAlbum("album-deluxe", releaseDate = "2015-11-06", title = "Meliora (Deluxe Edition)")
+    val current = buildAppTrack("t1", "Cirice", "album-original")
+    givenCatalog(
+      current,
+      // Simulates the original album's track listing not (yet) containing the current track itself.
+      buildAppAlbum("album-original", releaseDate = "2015-08-21", title = "Meliora") to emptyList(),
+      buildAppAlbum("album-deluxe", releaseDate = "2016-09-16", title = "Meliora (Deluxe Edition)") to listOf(buildAppTrack("t2", "Cirice", "album-deluxe")),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOriginal)
-    albumsByArtist[artistId] = listOf(albumOriginal, albumDeluxe)
-    // Simulates the original album's track listing not (yet) containing the current track itself.
-    tracksByAlbum[AlbumId("album-original")] = emptyList()
-    tracksByAlbum[AlbumId("album-deluxe")] = listOf(appTrackReissue)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
-
-    assertThat(result.succeeded).isTrue()
-    assertThat(result.violations.map { it.message }).isEmpty()
+    assertThat(violationsFor(current)).isEmpty()
   }
 
   @Test
-  fun `run handles year-only release dates by padding to January 1st`() {
-    val track = buildPlaylistTrack("t1", "album-a")
-    val appTrackA = buildAppTrack("t1", "Song A", "album-a")
-    val appTrackB = buildAppTrack("t2", "Song A", "album-b")
-    val albumA = buildAppAlbum("album-a", releaseDate = "2019", title = "Album A")
-    val albumB = buildAppAlbum("album-b", releaseDate = "2020-06-15", title = "Album B")
+  fun `run treats a year-only release date as a tie with full dates of the same year`() {
+    val current = buildAppTrack("t2", "Song A", "album-b")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-a", releaseDate = "2019", releaseDatePrecision = "year", title = "Album A") to listOf(buildAppTrack("t1", "Song A", "album-a")),
+      buildAppAlbum("album-b", releaseDate = "2019-06-15", releaseDatePrecision = "day", title = "Album B") to listOf(current),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackA)
-    albumsByArtist[artistId] = listOf(albumA, albumB)
-    tracksByAlbum[AlbumId("album-a")] = listOf(appTrackA)
-    tracksByAlbum[AlbumId("album-b")] = listOf(appTrackB)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
-
-    assertThat(result.succeeded).isFalse()
-    assertThat(result.violations.map { it.message }).containsExactly("Artist A – Song A (Album A → Album B)")
+    assertThat(violationsFor(current)).isEmpty()
   }
 
   @Test
-  fun `run handles year-month release dates by padding to first day of month`() {
-    val track = buildPlaylistTrack("t1", "album-a")
-    val appTrackA = buildAppTrack("t1", "Song A", "album-a")
-    val appTrackB = buildAppTrack("t2", "Song A", "album-b")
-    val albumA = buildAppAlbum("album-a", releaseDate = "2020-01", title = "Album A")
-    val albumB = buildAppAlbum("album-b", releaseDate = "2020-01-15", title = "Album B")
+  fun `run compares year-only release dates by year`() {
+    val current = buildAppTrack("t2", "Song A", "album-b")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-a", releaseDate = "2018", releaseDatePrecision = "year", title = "Album A") to listOf(buildAppTrack("t1", "Song A", "album-a")),
+      buildAppAlbum("album-b", releaseDate = "2019-01-15", title = "Album B") to listOf(current),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackA)
-    albumsByArtist[artistId] = listOf(albumA, albumB)
-    tracksByAlbum[AlbumId("album-a")] = listOf(appTrackA)
-    tracksByAlbum[AlbumId("album-b")] = listOf(appTrackB)
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album B → Album A)")
+  }
 
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
+  @Test
+  fun `run compares year-month release dates by month`() {
+    val current = buildAppTrack("t2", "Song A", "album-b")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-a", releaseDate = "2020-01", title = "Album A") to listOf(buildAppTrack("t1", "Song A", "album-a")),
+      buildAppAlbum("album-b", releaseDate = "2020-02-15", title = "Album B") to listOf(current),
+    )
 
-    assertThat(result.succeeded).isFalse()
-    assertThat(result.violations.map { it.message }).containsExactly("Artist A – Song A (Album A → Album B)")
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album B → Album A)")
   }
 
   @Test
   fun `run falls back to unknown artist and album when names are null`() {
-    val track = buildPlaylistTrack("t1", "album-old")
-    val appTrackOld = buildAppTrack("t1", "Song A", "album-old", artistName = null)
-    val appTrackNew = buildAppTrack("t2", "Song A", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01", title = null)
-    val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01", title = null)
+    val current = buildAppTrack("t1", "Song A", "single", artistName = null)
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = null, totalTracks = 1) to listOf(current),
+      buildAppAlbum("album", releaseDate = "2021-01-01", title = null) to listOf(buildAppTrack("t2", "Song A", "album")),
+    )
 
-    every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOld)
-    albumsByArtist[artistId] = listOf(albumOld, albumNew)
-    tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld)
-    tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew)
-
-    val result = runner.run(playlistId, buildPlaylist(track), null, emptyList())
-
-    assertThat(result.succeeded).isFalse()
-    assertThat(result.violations.map { it.message }).containsExactly("Unknown Artist – Song A (Unknown Album → Unknown Album)")
+    assertThat(violationsFor(current)).containsExactly("Unknown Artist – Song A (Unknown Album → Unknown Album)")
   }
 
   @Test
@@ -299,7 +506,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
     val track = buildPlaylistTrack("t1", "album-old")
     val appTrackOld = buildAppTrack("t1", "Song A", "album-old")
     val appTrackNew = buildAppTrack("t2", "Song A", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01")
+    val albumOld = buildAppAlbum("album-old", type = "single", releaseDate = "2019-01-01")
     val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01")
 
     every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"))) } returns listOf(appTrackOld)
@@ -324,7 +531,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
     val appTrackCurrent = buildAppTrack("t3", "Song B", "album-current")
     val appTrackOld2 = buildAppTrack("t5", "Song C", "album-old")
     val appTrackNew2 = buildAppTrack("t6", "Song C", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01")
+    val albumOld = buildAppAlbum("album-old", type = "single", releaseDate = "2019-01-01")
     val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01")
     val albumCurrent = buildAppAlbum("album-current")
 
@@ -356,7 +563,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
     val appTrackCurrent = buildAppTrack("t3", "Song B", "album-current")
     val appTrackOld2 = buildAppTrack("t5", "Song C", "album-old")
     val appTrackNew2 = buildAppTrack("t6", "Song C", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01")
+    val albumOld = buildAppAlbum("album-old", type = "single", releaseDate = "2019-01-01")
     val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01")
     val albumCurrent = buildAppAlbum("album-current")
 
@@ -383,7 +590,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
     val appTrackNew1 = buildAppTrack("t2", "Song A", "album-new")
     val appTrackOld2 = buildAppTrack("t3", "Song B", "album-old")
     val appTrackNew2 = buildAppTrack("t4", "Song B", "album-new")
-    val albumOld = buildAppAlbum("album-old", releaseDate = "2019-01-01")
+    val albumOld = buildAppAlbum("album-old", type = "single", releaseDate = "2019-01-01")
     val albumNew = buildAppAlbum("album-new", releaseDate = "2021-01-01")
 
     every { appTrackRepository.findByTrackIds(setOf(TrackId("t1"), TrackId("t3"))) } returns listOf(appTrackOld1, appTrackOld2)
