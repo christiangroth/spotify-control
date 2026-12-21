@@ -1,3 +1,13 @@
+# 0.139.1 (2026.12.21)
+
+## Bugfixes / Chore
+* Playlist check results of deleted or deactivated playlists are cleaned up instead of showing up without a playlist name.
+* The playlist checks API now returns the check name and whether a check can be fixed.
+
+
+
+---
+
 # 0.139.0 (2026.12.21)
 
 ## New Features
