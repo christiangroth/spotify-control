@@ -1,3 +1,12 @@
+# 0.140.0 (2026.12.22)
+
+## New Features
+* The REST API now lists the playlists and returns their stored tracks.
+
+
+
+---
+
 # 0.139.6 (2026.12.21)
 
 ## Bugfixes / Chore
