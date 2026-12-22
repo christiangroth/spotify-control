@@ -208,7 +208,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
   }
 
   @Test
-  fun `run replaces a remastered track with the original recording`() {
+  fun `run keeps a remastered track even when the original album is present`() {
     val current = buildAppTrack("t2", "Hells Bells - Remastered 2003", "remaster")
     givenCatalog(
       current,
@@ -216,7 +216,43 @@ class TrackFromLatestReleaseCheckRunnerTests {
       buildAppAlbum("remaster", releaseDate = "2003-03-04", title = "Back In Black (Remastered)") to listOf(current),
     )
 
-    assertThat(violationsFor(current)).containsExactly("Artist A – Hells Bells - Remastered 2003 (Back In Black (Remastered) → Back In Black)")
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run keeps a track on a reissue edition even when the original album is present`() {
+    val current = buildAppTrack("t2", "Only for the Weak", "reissue")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "2000-07-03", title = "Clayman") to listOf(buildAppTrack("t1", "Only for the Weak", "original")),
+      buildAppAlbum("reissue", releaseDate = "2014-01-01", title = "Clayman (Reissue 2014)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run keeps a track on an anniversary edition even when the original album is present`() {
+    val current = buildAppTrack("t2", "Numb", "anniversary")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "2003-03-25", title = "Meteora") to listOf(buildAppTrack("t1", "Numb", "original")),
+      buildAppAlbum("anniversary", releaseDate = "2023-04-07", title = "Meteora (20th Anniversary Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run still replaces a compilation track even if the compilation title says remastered`() {
+    val current = buildAppTrack("t2", "Song A", "hits")
+    givenCatalog(
+      current,
+      buildAppAlbum("original", releaseDate = "1997-05-20", title = "Original Album") to listOf(buildAppTrack("t1", "Song A", "original")),
+      buildAppAlbum("hits", type = "compilation", releaseDate = "2015-01-01", title = "Greatest Hits (Remastered)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Greatest Hits (Remastered) → Original Album)")
   }
 
   @Test
@@ -241,6 +277,18 @@ class TrackFromLatestReleaseCheckRunnerTests {
     )
 
     assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album (Deluxe Edition) → Album)")
+  }
+
+  @Test
+  fun `run replaces a bonus track edition with the standard edition`() {
+    val current = buildAppTrack("t2", "Song A", "album-bonus")
+    givenCatalog(
+      current,
+      buildAppAlbum("album-original", releaseDate = "2020-01-01", title = "Album") to listOf(buildAppTrack("t1", "Song A", "album-original")),
+      buildAppAlbum("album-bonus", releaseDate = "2022-01-01", title = "Album (Bonus Track Version)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album (Bonus Track Version) → Album)")
   }
 
   @Test

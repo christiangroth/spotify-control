@@ -17,10 +17,15 @@ import kotlinx.datetime.atStartOfDayIn
  */
 object ReleaseClassifier {
 
+  /** Words marking a remaster, anniversary or reissue release (a subset of reissue markers). */
+  private const val REMASTER_WORDS = """remaster\w*|anniversary|reissue\w*"""
+
   /** Words marking a re-release of an existing album; matched as whole words (prefix match for "remaster..."/"reissue..."). */
   private val REISSUE_MARKER = Regex(
-    """\b(?:edition|live|alive|deluxe|remaster\w*|anniversary|expanded|bonus|revisited|redux|reissue\w*|special|tour)\b""",
+    """\b(?:edition|live|alive|deluxe|expanded|bonus|revisited|redux|special|tour|$REMASTER_WORDS)\b""",
   )
+
+  private val REMASTER_MARKER = Regex("""\b(?:$REMASTER_WORDS)\b""")
 
   /**
    * Album titles that identify a live release on their own, without referring to another album, e.g.
@@ -39,20 +44,36 @@ object ReleaseClassifier {
 
   /** Unambiguous reissue words, recognized from the title alone when they appear in a trailing bracket group or dash suffix. */
   private const val REISSUE_TITLE_WORDS =
-    """edition|deluxe|remaster\w*|anniversary|expanded|bonus|reissue\w*|legacy|collector'?s|super\s+deluxe"""
+    """edition|deluxe|expanded|bonus|legacy|collector'?s|super\s+deluxe|$REMASTER_WORDS"""
+
+  /**
+   * Matches trailing bracket groups, dash suffixes, or "... Edition" endings containing one of [words]/[editionPrefixes],
+   * so that ordinary titles ("Special", "Deluxe", "Anniversary") are not matched.
+   */
+  private fun trailingTitlePatterns(words: String, editionPrefixes: String): List<Regex> = listOf(
+    Regex("""[(\[][^()\[\]]*\b(?:$words)\b[^()\[\]]*[)\]]$"""),
+    Regex("""\s[-–—]\s+[^-–—]*\b(?:$words)\b[^-–—]*$"""),
+    Regex("""\S\s+(?:$editionPrefixes)\s+edition$"""),
+  )
 
   /**
    * Album titles that mark a reissue on their own, without another album with the base title in the catalog, e.g.
    * "Wrath (Deluxe Edition)", "Leftoverture (Expanded Edition)", "Meteora (Bonus Edition)", "Album - Remastered 2011" or
-   * "Meteora 20th Anniversary Edition". Markers must be whole words in a trailing bracket group / dash suffix, or a
-   * trailing "... Edition" phrase, so that ordinary titles ("Special", "Deluxe") are not matched.
+   * "Meteora 20th Anniversary Edition".
    */
-  private val REISSUE_TITLE_PATTERNS = listOf(
-    Regex("""[(\[][^()\[\]]*\b(?:$REISSUE_TITLE_WORDS)\b[^()\[\]]*[)\]]$"""),
-    Regex("""\s[-–—]\s+[^-–—]*\b(?:$REISSUE_TITLE_WORDS)\b[^-–—]*$"""),
-    Regex(
-      """\S\s+(?:(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|expanded|special|tour|bonus|collector'?s|limited|legacy|remastered)\s+edition$""",
-    ),
+  private val REISSUE_TITLE_PATTERNS = trailingTitlePatterns(
+    words = REISSUE_TITLE_WORDS,
+    editionPrefixes = """(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|expanded|special|tour|bonus|collector'?s|limited|legacy|remaster\w*|reissue\w*""",
+  )
+
+  /**
+   * Album titles that mark a remaster, anniversary edition or reissue on their own, e.g. "Clayman (Reissue 2014)",
+   * "Album - Remastered 2011" or "Meteora 20th Anniversary Edition". Deluxe, bonus, special, expanded and tour editions
+   * are excluded.
+   */
+  private val REMASTER_TITLE_PATTERNS = trailingTitlePatterns(
+    words = REMASTER_WORDS,
+    editionPrefixes = """(?:\d+(?:st|nd|rd|th)\s+)?anniversary|remaster\w*|reissue\w*""",
   )
 
   private const val YEAR_ONLY_DATE_LENGTH = 4
@@ -68,10 +89,20 @@ object ReleaseClassifier {
     val title = album.title?.lowercase() ?: return false
     if (isReissueTitle(title)) return true
     if (!REISSUE_MARKER.containsMatchIn(title)) return false
-    return otherAlbums.any { other ->
-      other.id != album.id &&
-        other.title?.lowercase()?.let { otherTitle -> otherTitle.isNotBlank() && title.contains(otherTitle) } == true
-    }
+    return containsOtherAlbumTitle(title, album, otherAlbums)
+  }
+
+  /**
+   * Detects remasters, anniversary editions and reissues (e.g. "Clayman (Reissue 2014)", "Album (Remastered 2011)",
+   * "Album (20th Anniversary Edition)") as a subset of reissues: by title alone ([isRemasterTitle]), or if the title
+   * contains another album's title in [otherAlbums] plus a remaster/anniversary/reissue marker word. Deluxe, bonus,
+   * special, expanded, tour and revisited editions are not remasters.
+   */
+  fun isRemaster(album: AppAlbum, otherAlbums: List<AppAlbum>): Boolean {
+    val title = album.title?.lowercase() ?: return false
+    if (isRemasterTitle(title)) return true
+    if (!REMASTER_MARKER.containsMatchIn(title)) return false
+    return containsOtherAlbumTitle(title, album, otherAlbums)
   }
 
   /** Whether the album title alone marks a reissue (see [REISSUE_TITLE_PATTERNS]). */
@@ -79,6 +110,18 @@ object ReleaseClassifier {
     val normalized = title?.lowercase()?.trim()?.replace(Regex("""\s+"""), " ") ?: return false
     return REISSUE_TITLE_PATTERNS.any { it.containsMatchIn(normalized) }
   }
+
+  /** Whether the album title alone marks a remaster, anniversary edition or reissue (see [REMASTER_TITLE_PATTERNS]). */
+  fun isRemasterTitle(title: String?): Boolean {
+    val normalized = title?.lowercase()?.trim()?.replace(Regex("""\s+"""), " ") ?: return false
+    return REMASTER_TITLE_PATTERNS.any { it.containsMatchIn(normalized) }
+  }
+
+  private fun containsOtherAlbumTitle(title: String, album: AppAlbum, otherAlbums: List<AppAlbum>): Boolean =
+    otherAlbums.any { other ->
+      other.id != album.id &&
+        other.title?.lowercase()?.let { otherTitle -> otherTitle.isNotBlank() && title.contains(otherTitle) } == true
+    }
 
   /** Whether the album title alone marks a live release (see [LIVE_TITLE_PATTERNS]). */
   fun isLiveTitle(title: String?): Boolean {
