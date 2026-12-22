@@ -562,6 +562,44 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
     }
   }
 
+  /**
+   * One-time migration of the songs of the "All" playlist that are in no year playlist into the "2017-history"
+   * playlist (see HistoryPlaylistMigrationService). Runs in the playlist partition after a [SyncPlaylistInfo], so a
+   * freshly created target playlist is known, and only enqueues [AddPlaylistTracks] batches.
+   * payload = ""
+   */
+  data class MigrateAllToHistoryPlaylist(val placeholder: String = "") : DomainOutboxEvent {
+    override val key = KEY
+    override val deduplicationKey = KEY
+    override val partition = DomainOutboxPartition.ToSpotifyPlaylist
+    override val serializePayload = ""
+
+    companion object {
+      const val KEY = "MigrateAllToHistoryPlaylist"
+    }
+  }
+
+  /**
+   * Appends up to 100 [trackIds] to [playlistId] in Spotify, then enqueues a [SyncPlaylistData] to refresh the local
+   * mirror. One event per batch, so a rate limit only pauses and retries the batch that hit it.
+   * payload = "$playlistId\n${trackIds comma-joined}"
+   */
+  data class AddPlaylistTracks(val playlistId: String, val trackIds: List<String>) : DomainOutboxEvent {
+    override val key = KEY
+    override val deduplicationKey = "$KEY:$playlistId:${trackIds.size}:${trackIds.joinToString(",").hashCode()}"
+    override val partition = DomainOutboxPartition.ToSpotifyPlaylist
+    override val serializePayload = "$playlistId\n${trackIds.joinToString(",")}"
+
+    companion object {
+      const val KEY = "AddPlaylistTracks"
+      fun fromPayload(payload: String): AddPlaylistTracks {
+        val playlistId = payload.substringBefore('\n')
+        val idsPart = payload.substringAfter('\n', "")
+        return AddPlaylistTracks(playlistId, if (idsPart.isEmpty()) emptyList() else idsPart.split(","))
+      }
+    }
+  }
+
   companion object {
     val allKeys: List<String> = listOf(
       FetchPlaybackData.KEY,
@@ -591,6 +629,8 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
       DiscardSingularityChallenger.KEY,
       ReconcileSingularityTracking.KEY,
       DetectSingularityChallenger.KEY,
+      MigrateAllToHistoryPlaylist.KEY,
+      AddPlaylistTracks.KEY,
     )
 
     @Suppress("CyclomaticComplexMethod")
@@ -622,6 +662,8 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
       DiscardSingularityChallenger.KEY -> DiscardSingularityChallenger.fromPayload(payload)
       ReconcileSingularityTracking.KEY -> ReconcileSingularityTracking.fromPayload(payload)
       DetectSingularityChallenger.KEY -> DetectSingularityChallenger.fromPayload(payload)
+      MigrateAllToHistoryPlaylist.KEY -> MigrateAllToHistoryPlaylist()
+      AddPlaylistTracks.KEY -> AddPlaylistTracks.fromPayload(payload)
       else -> throw IllegalArgumentException("Unknown outbox event type: $key")
     }
   }

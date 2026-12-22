@@ -181,9 +181,11 @@ class PlaylistCheckService(
 
   override fun handle(event: DomainOutboxEvent.FixPlaylistCheck): Either<DomainError, Unit> {
     currentUserResolver.userId() ?: return Unit.right()
+    // Fixes of a removed check (e.g. year-songs-in-all) may still be pending in the outbox; retrying them can never
+    // succeed, so they are completed without effect instead of failing.
     val runner = checkRunners.find { it.checkId == event.checkType && it.canFix() } ?: run {
-      logger.warn { "No fix runner found for checkType ${event.checkType}" }
-      return PlaylistFixError.FIX_NOT_FOUND.left()
+      logger.warn { "No fix runner found for checkType ${event.checkType}, ignoring fix for playlist ${event.playlistId}" }
+      return Unit.right()
     }
     val playlist = playlistRepository.findByPlaylistId(event.playlistId) ?: run {
       logger.warn { "Playlist ${event.playlistId} not found" }

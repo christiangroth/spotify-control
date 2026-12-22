@@ -535,6 +535,20 @@ class PlaylistCheckServiceTests {
   }
 
   @Test
+  fun `handle FixPlaylistCheck completes without effect when check no longer exists`() {
+    every { currentUserResolver.userId() } returns userId
+    every { checkRunners.iterator() } returns mutableListOf(checkRunner).iterator()
+    every { checkRunner.checkId } returns checkId
+    every { checkRunner.canFix() } returns true
+
+    val result = adapter.handle(DomainOutboxEvent.FixPlaylistCheck(playlistId, "year-songs-in-all", setOf("t1")))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { playlistRepository.findByPlaylistId(any()) }
+    verify(exactly = 0) { outboxPort.enqueue(any()) }
+  }
+
+  @Test
   fun `handle FixPlaylistCheck returns error when playlist not found`() {
     every { currentUserResolver.userId() } returns userId
     every { checkRunners.iterator() } returns mutableListOf(checkRunner).iterator()
