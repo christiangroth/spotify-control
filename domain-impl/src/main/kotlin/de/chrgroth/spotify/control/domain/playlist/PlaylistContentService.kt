@@ -42,7 +42,7 @@ class PlaylistContentService(
     val start = offset.coerceIn(0, playlist.tracks.size)
     val end = if (limit == null) playlist.tracks.size else (start + limit.coerceAtLeast(0)).coerceAtMost(playlist.tracks.size)
     val tracks = enrich(playlist.tracks.subList(start, end), start)
-    return PlaylistContent(playlistId = playlistId, name = name, total = playlist.tracks.size, offset = start, tracks = tracks)
+    return PlaylistContent(playlistId = playlistId, name = name, total = playlist.tracks.size, offset = offset.coerceAtLeast(0), tracks = tracks)
   }
 
   // Exactly one batch query per catalog collection for the requested page, never one per track. Catalog fields stay
