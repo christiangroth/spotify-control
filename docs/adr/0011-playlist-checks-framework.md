@@ -85,6 +85,13 @@ scattered through a central conditional.
 * Bad, because it introduces an interface and CDI-discovery indirection that a fixed, small check
   list doesn't strictly need yet.
 
+## Update 2026-12: `year-songs-in-all` removed
+
+The "All" playlist is replaced by a "2017-history" playlist (type `HISTORY`, name prefix `2017-`) that only
+holds songs heard before the year playlists. Year playlists are no longer expected to be a subset of a master
+playlist, so the `year-songs-in-all` check (`YearSongsInAllCheckRunner`) was removed without replacement; its
+stored results were deleted once. The history playlist gets the same generic checks as a year playlist.
+
 ## Links
 
 * [arc42.md](../arc42/arc42.md)

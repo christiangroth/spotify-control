@@ -987,6 +987,22 @@ class PlaylistServiceTests {
   }
 
   @Test
+  fun `updateSyncStatus sets type HISTORY when activating playlist named 2017-history`() {
+    every { currentUserResolver.userId() } returns userId
+    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("p1", syncStatus = PlaylistSyncStatus.PASSIVE, name = "2017-History"))
+    every { playlistRepository.replaceAll(any()) } just runs
+    every { outboxPort.enqueue(any()) } just runs
+    every { dashboardRefresh.notifyUserPlaylistMetadata() } just runs
+
+    val result = adapter.updateSyncStatus("p1", PlaylistSyncStatus.ACTIVE)
+
+    assertThat(result.isRight()).isTrue()
+    val savedSlot = slot<List<PlaylistInfo>>()
+    verify { playlistRepository.replaceAll(capture(savedSlot)) }
+    assertThat(savedSlot.captured.find { it.spotifyPlaylistId == "p1" }!!.type).isEqualTo(PlaylistType.HISTORY)
+  }
+
+  @Test
   fun `updateSyncStatus sets type SINGULARITY_STAGING when activating playlist named Start of the Road`() {
     every { currentUserResolver.userId() } returns userId
     every { playlistRepository.findAll() } returns listOf(

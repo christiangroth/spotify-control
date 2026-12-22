@@ -31,8 +31,8 @@ violations down to the selection before acting.
 * `AppPlaylistCheck.violations` changes from `List<String>` to `List<PlaylistCheckViolation>`
   (`id`, `message`).
 * `PlaylistCheckRunner.fix()` gains a `selectedViolationIds: Set<String>` parameter; each of the
-  three fixable runners (`DuplicateTrackIdsCheckRunner`, `YearSongsInAllCheckRunner`,
-  `TrackFromLatestReleaseCheckRunner`) filters its recomputed violations against the selection before
+  three fixable runners (`DuplicateTrackIdsCheckRunner`, `YearSongsInAllCheckRunner` (removed in
+  2026-12, see ADR-0011), `TrackFromLatestReleaseCheckRunner`) filters its recomputed violations against the selection before
   applying changes. `SingleArtistTrackCheckRunner` has no fix and is unaffected.
 * `DomainOutboxEvent.FixPlaylistCheck` carries the selected `violationIds`; the deduplication key
   includes the sorted IDs so distinct partial fixes for the same playlist/check queue independently.
