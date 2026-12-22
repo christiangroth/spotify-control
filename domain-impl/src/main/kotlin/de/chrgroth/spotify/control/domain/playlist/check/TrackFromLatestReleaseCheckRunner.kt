@@ -140,12 +140,16 @@ class TrackFromLatestReleaseCheckRunner(
   }
 
   /**
-   * All releases the song exists on, oldest first (unknown dates last), each marked as current and/or chosen, so the
+   * All releases the song exists on, newest first (unknown dates last), each marked as current and/or chosen, so the
    * user can follow why [best] was picked. Purely descriptive: does not influence which target is chosen.
    */
   private fun releasesOf(candidates: List<ReleaseCatalog.Candidate>, currentTrack: AppTrack, best: ReleaseCatalog.Candidate): List<ViolationRelease> {
     val releases = candidates.map { it.release }.distinctBy { it.album.id }
-      .sortedWith { a, b -> ReleaseClassifier.compareReleaseDates(a.album, b.album).takeIf { it != 0 } ?: a.album.id.value.compareTo(b.album.id.value) }
+      .sortedWith(
+        compareBy<ReleaseCatalog.Release> { !ReleaseClassifier.hasComparableReleaseDate(it.album) }
+          .then { a, b -> ReleaseClassifier.compareReleaseDates(b.album, a.album) }
+          .thenBy { it.album.id.value },
+      )
       .map { release ->
         ViolationRelease(
           albumId = release.album.id.value,

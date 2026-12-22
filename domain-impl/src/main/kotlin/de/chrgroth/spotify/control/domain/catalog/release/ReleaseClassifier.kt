@@ -105,6 +105,9 @@ object ReleaseClassifier {
     }
   }
 
+  /** Whether the album has a well-formed release date that [compareReleaseDates] can order. */
+  fun hasComparableReleaseDate(album: AppAlbum): Boolean = comparableDate(album) != null
+
   /** The release date cut to its declared precision ("YYYY", "YYYY-MM" or "YYYY-MM-DD"), or `null` if unknown. */
   private fun comparableDate(album: AppAlbum): String? {
     val date = album.releaseDate?.takeIf { parseReleaseDate(it) != null } ?: return null
