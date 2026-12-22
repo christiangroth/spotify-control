@@ -1,3 +1,12 @@
+# 0.142.2 (2026.12.22)
+
+## Bugfixes / Chore
+* Tracks on remasters, anniversary editions and reissues are no longer flagged for replacement by the original album in the "Track From Original Release" check.
+
+
+
+---
+
 # 0.142.1 (2026.12.22)
 
 ## Bugfixes / Chore
