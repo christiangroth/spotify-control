@@ -294,6 +294,95 @@ class TrackFromLatestReleaseCheckRunnerTests {
     assertThat(violationsFor(current)).isEmpty()
   }
 
+  /** "No Way Out" by Bullet for My Valentine: an earlier standalone single, then only on the deluxe edition of the album. */
+  private fun venomCatalog(current: AppTrack, vararg extra: Pair<AppAlbum, List<AppTrack>>) = givenCatalog(
+    current,
+    buildAppAlbum("single", type = "single", releaseDate = "2015-06-12", title = "No Way Out", totalTracks = 1) to
+      listOf(if (current.albumId?.value == "single") current else buildAppTrack("s1", "No Way Out", "single")),
+    buildAppAlbum("venom", releaseDate = "2015-08-14", title = "Venom") to listOf(buildAppTrack("v1", "You Want a Battle? (Here's a War)", "venom")),
+    buildAppAlbum("venom-deluxe", releaseDate = "2015-08-14", title = "Venom (Deluxe)") to
+      listOf(
+        buildAppTrack("d1", "You Want a Battle? (Here's a War)", "venom-deluxe"),
+        if (current.albumId?.value == "venom-deluxe") current else buildAppTrack("d2", "No Way Out", "venom-deluxe"),
+      ),
+    *extra,
+  )
+
+  @Test
+  fun `run keeps a deluxe-only song on the deluxe edition even if an earlier single exists`() {
+    val current = buildAppTrack("d2", "No Way Out", "venom-deluxe")
+    venomCatalog(current)
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run replaces the single of a deluxe-only song with the deluxe edition`() {
+    val current = buildAppTrack("s1", "No Way Out", "single")
+    venomCatalog(current)
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – No Way Out (No Way Out → Venom (Deluxe))")
+  }
+
+  @Test
+  fun `run prefers the earliest deluxe edition of a deluxe-only song`() {
+    val current = buildAppTrack("x1", "No Way Out", "venom-expanded")
+    venomCatalog(
+      current,
+      buildAppAlbum("venom-expanded", releaseDate = "2020-01-01", title = "Venom (Expanded Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – No Way Out (Venom (Expanded Edition) → Venom (Deluxe))")
+  }
+
+  @Test
+  fun `run still replaces a deluxe edition track that is also on the standard album with the album`() {
+    val current = buildAppTrack("t3", "Song A", "album-deluxe")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-06-01", title = "Song A", totalTracks = 1) to listOf(buildAppTrack("t1", "Song A", "single")),
+      buildAppAlbum("album", releaseDate = "2020-01-01", title = "Album") to listOf(buildAppTrack("t2", "Song A", "album")),
+      buildAppAlbum("album-deluxe", releaseDate = "2020-01-01", title = "Album (Deluxe Edition)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Song A (Album (Deluxe Edition) → Album)")
+  }
+
+  @Test
+  fun `run never targets a live release or compilation of a deluxe-only song`() {
+    val current = buildAppTrack("s1", "No Way Out", "single")
+    venomCatalog(current)
+    albumsByArtist[artistId] = albumsByArtist[artistId].orEmpty().filterNot { it.id.value == "venom-deluxe" } + listOf(
+      buildAppAlbum("venom-live", releaseDate = "2016-01-01", title = "Venom (Live)"),
+      buildAppAlbum("hits", type = "compilation", releaseDate = "2017-01-01", title = "Venom Greatest Hits"),
+    )
+    tracksByAlbum[AlbumId("venom-live")] = listOf(buildAppTrack("l1", "No Way Out - Live", "venom-live"))
+    tracksByAlbum[AlbumId("hits")] = listOf(buildAppTrack("h1", "No Way Out", "hits"))
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run keeps a live track of a deluxe-only song on its live release`() {
+    val current = buildAppTrack("l1", "No Way Out", "venom-live")
+    venomCatalog(current, buildAppAlbum("venom-live", releaseDate = "2016-01-01", title = "Live at Wacken") to listOf(current))
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run lists the deluxe edition of a deluxe-only song as eligible in the release details`() {
+    val current = buildAppTrack("s1", "No Way Out", "single")
+    venomCatalog(current)
+
+    val releases = releasesFor(current)
+
+    val deluxe = releases.single { it.albumId == "venom-deluxe" }
+    assertThat(deluxe.classification).isEqualTo(ReleaseClassification.DELUXE_ONLY)
+    assertThat(deluxe.ineligibleReason).isNull()
+    assertThat(deluxe.chosen).isTrue()
+  }
+
   @Test
   fun `run replaces a revisited album track with the original and never the other way round`() {
     val original = buildAppTrack("t1", "Song A", "original")

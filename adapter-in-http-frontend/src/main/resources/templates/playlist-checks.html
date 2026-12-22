@@ -75,7 +75,7 @@
                                     <div class="rel-sub">
                                         {#if release.current}<span class="rel-tag rel-tag-current">{playlists:checksReleaseCurrent()}</span>{/if}
                                         {#if release.chosen}<span class="rel-tag rel-tag-chosen">{playlists:checksReleaseChosen()}</span>{/if}
-                                        <span>{#when release.classification.name}{#is 'ALBUM'}{playlists:checksReleaseClassAlbum()}{#is 'EP'}{playlists:checksReleaseClassEp()}{#is 'SINGLE'}{playlists:checksReleaseClassSingle()}{#is 'OTHER'}{playlists:checksReleaseClassOther()}{#else}{playlists:checksReleaseClassUnknown()}{/when}</span>
+                                        <span>{#when release.classification.name}{#is 'ALBUM'}{playlists:checksReleaseClassAlbum()}{#is 'EP'}{playlists:checksReleaseClassEp()}{#is 'SINGLE'}{playlists:checksReleaseClassSingle()}{#is 'DELUXE_ONLY'}{playlists:checksReleaseClassDeluxeOnly()}{#is 'OTHER'}{playlists:checksReleaseClassOther()}{#else}{playlists:checksReleaseClassUnknown()}{/when}</span>
                                         {#if release.albumType}<span class="text-secondary">{playlists:checksReleaseSpotifyType(release.albumType)}</span>{/if}
                                         {#if release.ineligibleReason}<span class="rel-reason">{#when release.ineligibleReason.name}{#is 'LIVE'}{playlists:checksReleaseIneligibleLive()}{#is 'COMPILATION'}{playlists:checksReleaseIneligibleCompilation()}{#else}{playlists:checksReleaseIneligibleReissue()}{/when}</span>{/if}
                                     </div>

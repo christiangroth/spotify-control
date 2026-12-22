@@ -13,8 +13,9 @@ import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPor
  * Batch-loaded catalog view for deciding which release of a song is its *original* release (see
  * [de.chrgroth.spotify.control.domain.playlist.check.TrackFromLatestReleaseCheckRunner]): candidates are all tracks of
  * the same artist with the same normalized title ([TrackTitleNormalizer]); live, compilation and reissue releases are
- * never a target (see [Release.neverTarget]); among the rest the highest [Release.rank] wins (album > EP > single), then
- * the earliest release date. Classifies each album and normalizes each title only once.
+ * never a target (see [Release.neverTarget]), except deluxe editions of songs that exist on no regular album or EP (see
+ * [withDeluxeOnly]); among the rest the highest [Release.rank] wins (album > EP > single), then the earliest release
+ * date. Classifies each album and normalizes each title only once.
  */
 class ReleaseCatalog(
   private val albumsByArtistId: Map<ArtistId, List<AppAlbum>>,
@@ -23,6 +24,7 @@ class ReleaseCatalog(
   private val albumById: Map<AlbumId, AppAlbum> = albumsByArtistId.values.flatten().associateBy { it.id }
   private val releaseByAlbumId = HashMap<AlbumId, Release>()
   private val candidatesByArtistId = HashMap<ArtistId, Map<String, List<Candidate>>>()
+  private val editionOfKnownAlbumByAlbumId = HashMap<AlbumId, Boolean>()
 
   fun release(albumId: AlbumId): Release? = albumById[albumId]?.let { releaseOf(it) }
 
@@ -34,6 +36,37 @@ class ReleaseCatalog(
         .flatMap { album -> tracksByAlbumId[album.id].orEmpty().map { track -> Candidate(track, releaseOf(album)) } }
         .groupBy { TrackTitleNormalizer.normalize(it.track.title) }
     }[normalizedTitle].orEmpty()
+
+  /**
+   * Song-specific view of the [candidates] of one song: if the song appears on a deluxe edition of an album but on no
+   * regular album or EP, it is new material of that edition, so those editions count as the album version (eligible,
+   * [Release.deluxeOnly]); the earliest one wins as usual. An edition only counts if its regular base album is in the
+   * catalog (see [isEditionOfKnownAlbum]): only then is it known that the song is missing from the regular album, rather
+   * than the regular album missing from Spotify. Otherwise, e.g. for remasters republishing the regular album,
+   * [candidates] is returned unchanged.
+   */
+  fun withDeluxeOnly(candidates: List<Candidate>): List<Candidate> {
+    if (candidates.any { !it.release.neverTarget && it.release.rank >= RANK_EP }) return candidates
+    val editionAlbumIds = candidates.map { it.release }.filter { isEditionOfKnownAlbum(it) }.map { it.album.id }.toSet()
+    if (editionAlbumIds.isEmpty()) return candidates
+    return candidates.map { if (it.release.album.id in editionAlbumIds) it.copy(release = it.release.copy(ineligibleReason = null, deluxeOnly = true)) else it }
+  }
+
+  /**
+   * An album-rank reissue whose title starts with the title of an eligible regular album of the same artist, e.g.
+   * "Venom (Deluxe Edition)" next to "Venom".
+   */
+  private fun isEditionOfKnownAlbum(release: Release): Boolean {
+    if (release.ineligibleReason != ReleaseIneligibleReason.REISSUE || release.rank != RANK_ALBUM) return false
+    val editionTitle = release.normalizedTitle ?: return false
+    return editionOfKnownAlbumByAlbumId.getOrPut(release.album.id) {
+      release.album.artistId?.let { albumsByArtistId[it] }.orEmpty().any { other ->
+        val base = other.takeIf { it.id != release.album.id }?.let { releaseOf(it) }?.takeIf { !it.neverTarget && it.rank == RANK_ALBUM }
+        val baseTitle = base?.normalizedTitle
+        baseTitle != null && editionTitle.startsWith("$baseTitle ")
+      }
+    }
+  }
 
   /** The best eligible candidate (never-target releases excluded), or `null` if none is eligible. */
   fun best(candidates: List<Candidate>): Candidate? =
@@ -81,6 +114,7 @@ class ReleaseCatalog(
    * @property ineligibleReason why the release is never a target, `null` if it is eligible (see [neverTarget]).
    * @property live the album is a live release (by title, or most of its tracks are marked live).
    * @property normalizedTitle album title for detecting duplicate album ids of the same release.
+   * @property deluxeOnly a deluxe edition that is the album version of a song existing on no regular album or EP (see [withDeluxeOnly]).
    */
   data class Release(
     val album: AppAlbum,
@@ -88,6 +122,7 @@ class ReleaseCatalog(
     val ineligibleReason: ReleaseIneligibleReason?,
     val live: Boolean,
     val normalizedTitle: String?,
+    val deluxeOnly: Boolean = false,
   ) {
     /**
      * Compilations, live releases and reissues (remaster, deluxe, revisited, ...) never replace another version of a
@@ -97,6 +132,12 @@ class ReleaseCatalog(
 
     /** The rank as shown to the user. */
     val classification: ReleaseClassification
+      get() = when {
+        deluxeOnly -> ReleaseClassification.DELUXE_ONLY
+        else -> rankClassification
+      }
+
+    private val rankClassification: ReleaseClassification
       get() = when (rank) {
         RANK_ALBUM -> ReleaseClassification.ALBUM
         RANK_EP -> ReleaseClassification.EP

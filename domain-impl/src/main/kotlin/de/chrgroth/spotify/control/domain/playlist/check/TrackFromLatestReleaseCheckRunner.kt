@@ -96,28 +96,32 @@ class TrackFromLatestReleaseCheckRunner(
   /**
    * Decides which release a playlist track should come from: the *original* release of the song. Candidates are all
    * tracks of the same artist with the same normalized title ([TrackTitleNormalizer]); live, compilation and reissue
-   * releases are never a target (see [ReleaseCatalog.Release.neverTarget]); among the rest the highest [ReleaseCatalog.Release.rank] wins
-   * (album > EP > single), then the earliest release date. No violation if nothing eligible exists (e.g. a song only on
-   * a deluxe edition), if the current track's release is eligible and ties with the winner, if it has the winner's
+   * releases are never a target (see [ReleaseCatalog.Release.neverTarget]), except that a deluxe edition is the album version
+   * of a song that exists on no regular album or EP ([ReleaseCatalog.withDeluxeOnly]); among the rest the highest
+   * [ReleaseCatalog.Release.rank] wins (album > EP > single), then the earliest release date. No violation if nothing
+   * eligible exists, if the current track's release is eligible and ties with the winner, if it has the winner's
    * normalized title and rank (duplicate album ids), or if it is a live release (the original of that live recording).
    */
   private fun buildViolation(position: Int, currentTrack: AppTrack, catalog: ReleaseCatalog): TrackViolation? {
-    val currentRelease = currentTrack.albumId?.let { catalog.release(it) }
+    val currentAlbumRelease = currentTrack.albumId?.let { catalog.release(it) }
 
     // A track on a live release is the original release of that live recording. Other live versions with the same
     // title (e.g. "Song - Live" bonus tracks on a studio album) are usually different recordings, and live releases are
     // never a target, so there is nothing to upgrade to.
-    if (currentRelease?.live ?: ReleaseClassifier.isLiveTitle(currentTrack.albumName)) return null
+    if (currentAlbumRelease?.live ?: ReleaseClassifier.isLiveTitle(currentTrack.albumName)) return null
 
     val discoveredCandidates = catalog.candidates(currentTrack.artistId, TrackTitleNormalizer.normalize(currentTrack.title))
 
     // Seed the current track's own album directly: it may be missing from discoveredCandidates if the
     // album's track listing hasn't picked it up yet, which would otherwise let a reissue win by default.
-    val candidates = if (currentRelease != null && discoveredCandidates.none { it.track.id == currentTrack.id }) {
-      discoveredCandidates + ReleaseCatalog.Candidate(currentTrack, currentRelease)
+    val seededCandidates = if (currentAlbumRelease != null && discoveredCandidates.none { it.track.id == currentTrack.id }) {
+      discoveredCandidates + ReleaseCatalog.Candidate(currentTrack, currentAlbumRelease)
     } else {
       discoveredCandidates
     }
+    val candidates = catalog.withDeluxeOnly(seededCandidates)
+    // The current release as seen for this song: a deluxe edition may be eligible for a deluxe-only song.
+    val currentRelease = currentAlbumRelease?.let { release -> candidates.firstOrNull { it.release.album.id == release.album.id }?.release ?: release }
 
     val best = catalog.best(candidates) ?: return null
     // An album with the same normalized title and rank as the winner counts as the winner itself (see Release.isDuplicateOf).

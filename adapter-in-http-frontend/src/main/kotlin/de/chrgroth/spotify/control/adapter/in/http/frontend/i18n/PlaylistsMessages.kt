@@ -210,6 +210,9 @@ interface PlaylistsMessages {
   fun checksReleaseClassSingle(): String
 
   @Message
+  fun checksReleaseClassDeluxeOnly(): String
+
+  @Message
   fun checksReleaseClassOther(): String
 
   @Message
