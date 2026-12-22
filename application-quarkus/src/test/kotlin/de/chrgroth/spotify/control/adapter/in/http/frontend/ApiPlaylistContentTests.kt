@@ -20,7 +20,7 @@ import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistRepositoryPo
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import jakarta.inject.Inject
-import org.hamcrest.CoreMatchers.anyOf
+import org.hamcrest.CoreMatchers.endsWith
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.hasItem
 import org.hamcrest.CoreMatchers.nullValue
@@ -97,9 +97,10 @@ class ApiPlaylistContentTests {
   @Test
   fun `playlist endpoints reject requests without or with a wrong token`() {
     listOf("/api/v1/playlists", "/api/v1/playlists/$playlistId/tracks").forEach { path ->
+      // Without a Bearer header the session cookie mechanism challenges with a redirect to the login page.
       given().redirects().follow(false)
         .`when`().get(path)
-        .then().statusCode(anyOf(equalTo(401), equalTo(403), equalTo(302), equalTo(303)))
+        .then().statusCode(307).header("Location", endsWith("/"))
 
       given().auth().oauth2("spctl_wrong").redirects().follow(false)
         .`when`().get(path)
