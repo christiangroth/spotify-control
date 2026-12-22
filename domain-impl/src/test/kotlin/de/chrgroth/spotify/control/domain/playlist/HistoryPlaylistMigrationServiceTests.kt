@@ -82,7 +82,7 @@ class HistoryPlaylistMigrationServiceTests {
     every { playlistRepository.findAll() } returns listOf(
       info("all", "All", PlaylistType.ALL),
       info("y", "2018", PlaylistType.YEAR),
-      info("h", "2017-history", null, PlaylistSyncStatus.PASSIVE),
+      info("h", "history-2017", null, PlaylistSyncStatus.PASSIVE),
     )
     every { playlistRepository.findByPlaylistId("all") } returns playlist("all", *sourceIds.toTypedArray())
     every { playlistRepository.findByPlaylistId("y") } returns playlist("y", "t1")

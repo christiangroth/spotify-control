@@ -987,9 +987,9 @@ class PlaylistServiceTests {
   }
 
   @Test
-  fun `updateSyncStatus sets type HISTORY when activating playlist named 2017-history`() {
+  fun `updateSyncStatus sets type HISTORY when activating playlist named history-2017`() {
     every { currentUserResolver.userId() } returns userId
-    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("p1", syncStatus = PlaylistSyncStatus.PASSIVE, name = "2017-History"))
+    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("p1", syncStatus = PlaylistSyncStatus.PASSIVE, name = "History-2017"))
     every { playlistRepository.replaceAll(any()) } just runs
     every { outboxPort.enqueue(any()) } just runs
     every { dashboardRefresh.notifyUserPlaylistMetadata() } just runs

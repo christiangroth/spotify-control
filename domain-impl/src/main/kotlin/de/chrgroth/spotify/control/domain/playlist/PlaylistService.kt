@@ -330,7 +330,7 @@ class PlaylistService(
           it.type != null -> it.type
           it.name.equals("all", ignoreCase = true) -> PlaylistType.ALL
           it.name.matches(YEAR_NAME_REGEX) -> PlaylistType.YEAR
-          it.name.startsWith(PlaylistType.HISTORY_PLAYLIST_NAME_PREFIX, ignoreCase = true) -> PlaylistType.HISTORY
+          PlaylistType.isHistoryPlaylistName(it.name) -> PlaylistType.HISTORY
           it.name.equals(PlaylistType.SINGULARITY_PLAYLIST_NAME, ignoreCase = true) -> PlaylistType.SINGULARITY
           it.name.equals(PlaylistType.SINGULARITY_STAGING_PLAYLIST_NAME, ignoreCase = true) -> PlaylistType.SINGULARITY_STAGING
           else -> PlaylistType.UNKNOWN

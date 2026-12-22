@@ -87,7 +87,7 @@ scattered through a central conditional.
 
 ## Update 2026-12: `year-songs-in-all` removed
 
-The "All" playlist is replaced by a "2017-history" playlist (type `HISTORY`, name prefix `2017-`) that only
+The "All" playlist is replaced by a "history-2017" playlist (type `HISTORY`, name matching `history-\d{4}`, case-insensitive) that only
 holds songs heard before the year playlists. Year playlists are no longer expected to be a subset of a master
 playlist, so the `year-songs-in-all` check (`YearSongsInAllCheckRunner`) was removed without replacement; its
 stored results were deleted once. The history playlist gets the same generic checks as a year playlist.
