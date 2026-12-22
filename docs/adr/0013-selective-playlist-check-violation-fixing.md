@@ -49,7 +49,7 @@ violations down to the selection before acting.
 ### Negative Consequences
 
 * `AppPlaylistCheckDocument` in MongoDB changes shape (`violations` from `List<String>` to a list of
-  `{id, message}` documents); rolled out via a `WipePlaylistChecksStarter` version bump since checks
+  `{id, message}` documents); rolled out by resetting checks so they
   re-populate automatically on the next playlist sync.
 * Every fixable runner's `fix()` signature grows by one parameter that must be threaded through
   service and outbox event layers.
