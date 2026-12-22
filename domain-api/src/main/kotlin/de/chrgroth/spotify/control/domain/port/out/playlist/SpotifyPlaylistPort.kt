@@ -16,5 +16,10 @@ interface SpotifyPlaylistPort {
   fun getPlaylistTrackAddedAtByArtist(accessToken: AccessToken, playlistId: String): Either<DomainError, Map<ArtistId, Instant>>
   fun removePlaylistTracks(accessToken: AccessToken, playlistId: String, trackIds: List<String>): Either<DomainError, Unit>
   fun addPlaylistTracks(accessToken: AccessToken, playlistId: String, trackIds: List<String>): Either<DomainError, Unit>
-  fun replacePlaylistTrack(accessToken: AccessToken, playlistId: String, oldTrackId: String, newTrackId: String, position: Int): Either<DomainError, Unit>
+
+  /**
+   * Replaces every occurrence of each old track (key) with its new track (value), keeping the playlist order. Old
+   * tracks no longer in the playlist are skipped, so a retry after a successful run changes nothing.
+   */
+  fun replacePlaylistTracks(accessToken: AccessToken, playlistId: String, replacements: Map<String, String>): Either<DomainError, Unit>
 }

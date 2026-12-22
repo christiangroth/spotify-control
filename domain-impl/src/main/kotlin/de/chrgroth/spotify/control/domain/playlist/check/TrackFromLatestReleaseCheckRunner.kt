@@ -67,18 +67,14 @@ class TrackFromLatestReleaseCheckRunner(
       return Unit.right()
     }
     logger.info { "Replacing ${violations.size} outdated track(s) in playlist $playlistId" }
-    // Process in reverse position order so earlier positions are unaffected by later replacements
-    violations.sortedByDescending { it.position }.forEach { violation ->
-      val result = spotifyPlaylist.replacePlaylistTrack(
-        accessToken, playlistId,
-        violation.oldTrackId, violation.newTrackId, violation.position,
-      )
-      result.onLeft { error ->
-        logger.error { "Failed to replace track at position ${violation.position} in playlist $playlistId" }
-        return error.left()
-      }
-      meterRegistry.counter("app.playlist.album_upgrades_applied", "playlistId", playlistId).increment()
+    // Spotify can only remove a track by URI, i.e. all of its occurrences at once, so every occurrence of an outdated
+    // track is replaced, also ones that were not selected.
+    val replacements = violations.associate { it.oldTrackId to it.newTrackId }
+    spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, replacements).onLeft { error ->
+      logger.error { "Failed to replace ${replacements.size} outdated track(s) in playlist $playlistId: ${error.code}" }
+      return error.left()
     }
+    meterRegistry.counter("app.playlist.album_upgrades_applied", "playlistId", playlistId).increment(violations.size.toDouble())
     return Unit.right()
   }
 

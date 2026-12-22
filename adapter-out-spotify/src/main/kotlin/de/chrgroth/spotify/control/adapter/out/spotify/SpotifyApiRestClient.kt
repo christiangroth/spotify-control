@@ -120,20 +120,4 @@ interface SpotifyApiRestClient {
     @PathParam("playlistId") playlistId: String,
     body: String,
   )
-
-  @DELETE
-  @Path("/v1/playlists/{playlistId}/tracks")
-  @Consumes(MediaType.APPLICATION_JSON)
-  fun removePlaylistItemsByPosition(
-    @PathParam("playlistId") playlistId: String,
-    body: String,
-  )
-
-  @POST
-  @Path("/v1/playlists/{playlistId}/tracks")
-  @Consumes(MediaType.APPLICATION_JSON)
-  fun addPlaylistItemsToTracks(
-    @PathParam("playlistId") playlistId: String,
-    body: String,
-  )
 }

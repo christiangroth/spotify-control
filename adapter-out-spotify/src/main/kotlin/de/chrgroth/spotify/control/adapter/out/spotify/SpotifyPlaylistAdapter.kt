@@ -7,9 +7,7 @@ import de.chrgroth.spotify.control.adapter.out.spotify.model.PagingPlaylistObjec
 import de.chrgroth.spotify.control.adapter.out.spotify.model.PagingPlaylistTrackObject
 import de.chrgroth.spotify.control.adapter.out.spotify.model.PlaylistTrackObject
 import de.chrgroth.spotify.control.adapter.out.spotify.model.SpotifyAddPlaylistTracksRequest
-import de.chrgroth.spotify.control.adapter.out.spotify.model.SpotifyRemovePlaylistTrackAtPositionRequest
 import de.chrgroth.spotify.control.adapter.out.spotify.model.SpotifyRemovePlaylistTracksRequest
-import de.chrgroth.spotify.control.adapter.out.spotify.model.SpotifyRemoveTrackAtPositionObject
 import de.chrgroth.spotify.control.adapter.out.spotify.model.SpotifyRemoveTrackObject
 import de.chrgroth.spotify.control.adapter.out.spotify.model.TrackObject
 import de.chrgroth.spotify.control.domain.error.DomainError
@@ -278,27 +276,24 @@ class SpotifyPlaylistAdapter(
     }
   }
 
-  override fun replacePlaylistTrack(
+  override fun replacePlaylistTracks(
     accessToken: AccessToken,
     playlistId: String,
-    oldTrackId: String,
-    newTrackId: String,
-    position: Int,
+    replacements: Map<String, String>,
   ): Either<DomainError, Unit> {
     return try {
       SpotifyApiAuthContext.set(accessToken)
-      throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-      val removeBody = spotifyJson.encodeToString(
-        SpotifyRemovePlaylistTrackAtPositionRequest(
-          items = listOf(SpotifyRemoveTrackAtPositionObject(uri = "spotify:track:$oldTrackId", positions = listOf(position))),
-        ),
-      )
-      apiClient.removePlaylistItemsByPosition(playlistId, removeBody)
-
-      throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-      val addBody = spotifyJson.encodeToString(SpotifyAddPlaylistTracksRequest(uris = listOf("spotify:track:$newTrackId"), position = position))
-      apiClient.addPlaylistItemsToTracks(playlistId, addBody)
-
+      val plan = PlaylistTrackReplacementPlan.of(fetchPlaylistItemTrackIds(playlistId), replacements)
+      plan.inserts.forEach { insert ->
+        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
+        val addBody = spotifyJson.encodeToString(SpotifyAddPlaylistTracksRequest(uris = listOf("spotify:track:${insert.trackId}"), position = insert.position))
+        httpMetrics.timed("/v1/playlists/{id}/items") { apiClient.addPlaylistItems(playlistId, addBody) }
+      }
+      plan.removeTrackIds.map { SpotifyRemoveTrackObject(uri = "spotify:track:$it") }.chunked(REMOVE_TRACKS_BATCH_SIZE).forEach { batch ->
+        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
+        val removeBody = spotifyJson.encodeToString(SpotifyRemovePlaylistTracksRequest(items = batch))
+        httpMetrics.timed("/v1/playlists/{id}/items") { apiClient.removePlaylistItems(playlistId, removeBody) }
+      }
       Unit.right()
     } catch (e: SpotifyRateLimitException) {
       SpotifyRateLimitError(e.retryAfterSeconds.seconds).left()
@@ -311,6 +306,30 @@ class SpotifyPlaylistAdapter(
     } finally {
       SpotifyApiAuthContext.clear()
     }
+  }
+
+  /** All items of the playlist in order, `null` for items that are not tracks, so list indices are Spotify positions. */
+  private fun fetchPlaylistItemTrackIds(playlistId: String): List<String?> {
+    val trackIds = mutableListOf<String?>()
+    var offset: Int? = null
+    var hasNext = true
+    while (hasNext) {
+      throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
+      val tracksResponse = httpMetrics.timed("/v1/playlists/{id}/items") {
+        apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+      }
+      trackIds += tracksResponse.items.map { item ->
+        item?.item?.let { decodeTrack(it) }?.takeIf { it.type == TrackObject.Type.TRACK }?.id
+      }
+      val nextUrl = tracksResponse.next
+      if (nextUrl == null) {
+        hasNext = false
+      } else {
+        offset = nextUrl.queryParamInt("offset")
+        if (offset == null) hasNext = false
+      }
+    }
+    return trackIds
   }
 
   private fun decodeTrack(element: JsonElement): TrackObject? =

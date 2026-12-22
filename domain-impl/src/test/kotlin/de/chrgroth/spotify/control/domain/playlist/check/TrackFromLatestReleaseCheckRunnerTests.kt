@@ -22,7 +22,6 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import io.mockk.verifyOrder
 import kotlin.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -757,7 +756,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
     val result = runner.fix(accessToken, playlistId, buildPlaylist(track), null, emptyList(), emptySet())
 
     assertThat(result.isRight()).isTrue()
-    verify(exactly = 0) { spotifyPlaylist.replacePlaylistTrack(any(), any(), any(), any(), any()) }
+    verify(exactly = 0) { spotifyPlaylist.replacePlaylistTracks(any(), any(), any()) }
   }
 
   @Test
@@ -772,16 +771,16 @@ class TrackFromLatestReleaseCheckRunnerTests {
     albumsByArtist[artistId] = listOf(albumOld, albumNew)
     tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld)
     tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew)
-    every { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0) } returns Unit.right()
+    every { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2")) } returns Unit.right()
 
     val result = runner.fix(accessToken, playlistId, buildPlaylist(track), null, emptyList(), setOf("t1@0"))
 
     assertThat(result.isRight()).isTrue()
-    verify(exactly = 1) { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0) }
+    verify(exactly = 1) { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2")) }
   }
 
   @Test
-  fun `fix processes multiple violations in reverse position order`() {
+  fun `fix replaces multiple violations in one call`() {
     val track0 = buildPlaylistTrack("t1", "album-old")
     val track1 = buildPlaylistTrack("t3", "album-current")
     val track2 = buildPlaylistTrack("t5", "album-old")
@@ -800,16 +799,12 @@ class TrackFromLatestReleaseCheckRunnerTests {
     tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld1, appTrackOld2)
     tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew1, appTrackNew2)
     tracksByAlbum[AlbumId("album-current")] = listOf(appTrackCurrent)
-    every { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t5", "t6", 2) } returns Unit.right()
-    every { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0) } returns Unit.right()
+    every { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2", "t5" to "t6")) } returns Unit.right()
 
     val result = runner.fix(accessToken, playlistId, buildPlaylist(track0, track1, track2), null, emptyList(), setOf("t1@0", "t5@2"))
 
     assertThat(result.isRight()).isTrue()
-    verifyOrder {
-      spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t5", "t6", 2)
-      spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0)
-    }
+    verify(exactly = 1) { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2", "t5" to "t6")) }
   }
 
   @Test
@@ -832,17 +827,16 @@ class TrackFromLatestReleaseCheckRunnerTests {
     tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld1, appTrackOld2)
     tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew1, appTrackNew2)
     tracksByAlbum[AlbumId("album-current")] = listOf(appTrackCurrent)
-    every { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0) } returns Unit.right()
+    every { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2")) } returns Unit.right()
 
     val result = runner.fix(accessToken, playlistId, buildPlaylist(track0, track1, track2), null, emptyList(), setOf("t1@0"))
 
     assertThat(result.isRight()).isTrue()
-    verify(exactly = 1) { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0) }
-    verify(exactly = 0) { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t5", "t6", 2) }
+    verify(exactly = 1) { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2")) }
   }
 
   @Test
-  fun `fix propagates error from replacePlaylistTrack and stops processing`() {
+  fun `fix propagates error from replacePlaylistTracks`() {
     val track0 = buildPlaylistTrack("t1", "album-old")
     val track1 = buildPlaylistTrack("t3", "album-old")
     val appTrackOld1 = buildAppTrack("t1", "Song A", "album-old")
@@ -856,12 +850,11 @@ class TrackFromLatestReleaseCheckRunnerTests {
     albumsByArtist[artistId] = listOf(albumOld, albumNew)
     tracksByAlbum[AlbumId("album-old")] = listOf(appTrackOld1, appTrackOld2)
     tracksByAlbum[AlbumId("album-new")] = listOf(appTrackNew1, appTrackNew2)
-    every { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t3", "t4", 1) } returns PlaylistFixError.FIX_FAILED.left()
+    every { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t1" to "t2", "t3" to "t4")) } returns PlaylistFixError.FIX_FAILED.left()
 
     val result = runner.fix(accessToken, playlistId, buildPlaylist(track0, track1), null, emptyList(), setOf("t1@0", "t3@1"))
 
     assertThat(result.isLeft()).isTrue()
     assertThat((result as Either.Left).value).isEqualTo(PlaylistFixError.FIX_FAILED)
-    verify(exactly = 0) { spotifyPlaylist.replacePlaylistTrack(accessToken, playlistId, "t1", "t2", 0) }
   }
 }
