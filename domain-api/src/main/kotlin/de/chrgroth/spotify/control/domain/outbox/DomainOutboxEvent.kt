@@ -563,7 +563,7 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
   }
 
   /**
-   * One-time migration of the songs of the "All" playlist that are in no year playlist into the "2017-history"
+   * One-time migration of the songs of the "All" playlist that are in no year playlist into the "history-2017"
    * playlist (see HistoryPlaylistMigrationService). Runs in the playlist partition after a [SyncPlaylistInfo], so a
    * freshly created target playlist is known, and only enqueues [AddPlaylistTracks] batches.
    * payload = ""

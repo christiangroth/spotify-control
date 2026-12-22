@@ -21,7 +21,7 @@ import jakarta.enterprise.context.ApplicationScoped
 import mu.KLogging
 
 /**
- * Copies the songs of the "All" playlist that are in no year playlist into the "2017-history" playlist (see
+ * Copies the songs of the "All" playlist that are in no year playlist into the "history-2017" playlist (see
  * [HistoryPlaylistMigrationSelector]). The Spotify writes run as one [DomainOutboxEvent.AddPlaylistTracks] per batch
  * in the playlist partition, each followed by a data sync of the history playlist. The selection skips songs already
  * in the history playlist, so running the migration again only adds what is still missing.
@@ -49,12 +49,12 @@ class HistoryPlaylistMigrationService(
     currentUserResolver.userId() ?: return Unit.right()
     val playlistInfos = playlistRepository.findAll()
     val sourceInfo = playlistInfos.find { it.type == PlaylistType.ALL }
-    val targetInfo = playlistInfos.find { it.name.startsWith(PlaylistType.HISTORY_PLAYLIST_NAME_PREFIX, ignoreCase = true) }
+    val targetInfo = playlistInfos.find { PlaylistType.isHistoryPlaylistName(it.name) }
     val source = sourceInfo?.let { playlistRepository.findByPlaylistId(it.spotifyPlaylistId) }
     if (sourceInfo == null || targetInfo == null || source == null) {
       logger.warn {
         "Skipping migration into history playlist: source playlist of type ALL ${if (source == null) "missing or not synced" else "found"}, " +
-          "target playlist '${PlaylistType.HISTORY_PLAYLIST_NAME_PREFIX}*' ${if (targetInfo == null) "missing" else "found"}"
+          "target playlist matching '${PlaylistType.HISTORY_PLAYLIST_NAME_REGEX.pattern}' ${if (targetInfo == null) "missing" else "found"}"
       }
       return Unit.right()
     }

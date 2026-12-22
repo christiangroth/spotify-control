@@ -7,7 +7,7 @@ import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistTrack
 
 /**
- * Selects the tracks of the "All" playlist to copy into the "2017-history" playlist: every *song* of "All" that is in
+ * Selects the tracks of the "All" playlist to copy into the "history-2017" playlist: every *song* of "All" that is in
  * no year playlist and not yet in the history playlist, one version per song, in the order of its first occurrence.
  *
  * Songs are compared by main artist (first artist id) and normalized title ([TrackTitleNormalizer]) instead of track
