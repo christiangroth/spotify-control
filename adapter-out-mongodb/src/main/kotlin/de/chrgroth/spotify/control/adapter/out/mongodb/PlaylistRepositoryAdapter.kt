@@ -12,7 +12,6 @@ import de.chrgroth.spotify.control.domain.model.playlist.Playlist
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistInfo
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistSyncStatus
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistTrack
-import de.chrgroth.spotify.control.domain.model.playlist.PlaylistType
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistRepositoryPort
 import jakarta.enterprise.context.ApplicationScoped
@@ -165,7 +164,7 @@ class PlaylistRepositoryAdapter(
     lastSnapshotIdSyncTime = lastSnapshotIdSyncTime.toKotlinInstant(),
     name = name,
     syncStatus = PlaylistSyncStatus.valueOf(syncStatus),
-    type = type?.let { PlaylistType.valueOf(it) },
+    type = type?.toPlaylistType(),
     lastSyncTime = lastSyncTime?.toKotlinInstant(),
   )
 

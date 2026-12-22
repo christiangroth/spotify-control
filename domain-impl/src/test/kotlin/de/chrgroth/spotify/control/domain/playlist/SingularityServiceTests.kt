@@ -290,7 +290,7 @@ class SingularityServiceTests {
   @Test
   fun `handle ReconcileSingularityTracking is a no-op for playlists not part of the singularity workflow`() {
     every { currentUserResolver.userId() } returns userId
-    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("other-playlist", PlaylistType.ALL))
+    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("other-playlist", PlaylistType.HISTORY))
 
     val result = service.handle(DomainOutboxEvent.ReconcileSingularityTracking("other-playlist"))
 

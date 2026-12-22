@@ -66,7 +66,7 @@ class DuplicateTrackIdsCheckRunnerTests {
   @Test
   fun `isApplicable returns true for any playlist type`() {
     assertThat(runner.isApplicable(null)).isTrue()
-    assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.ALL))).isTrue()
+    assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.HISTORY))).isTrue()
     assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.YEAR))).isTrue()
     assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.UNKNOWN))).isTrue()
   }

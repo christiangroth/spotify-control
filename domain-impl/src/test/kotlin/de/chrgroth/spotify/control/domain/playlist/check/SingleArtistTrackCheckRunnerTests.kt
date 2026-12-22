@@ -56,7 +56,7 @@ class SingleArtistTrackCheckRunnerTests {
   fun `isApplicable returns true only for SINGULARITY playlists`() {
     assertThat(runner.isApplicable(null)).isFalse()
     assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.SINGULARITY))).isTrue()
-    assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.ALL))).isFalse()
+    assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.HISTORY))).isFalse()
     assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.YEAR))).isFalse()
     assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.SINGULARITY_STAGING))).isFalse()
     assertThat(runner.isApplicable(buildPlaylistInfo(PlaylistType.UNKNOWN))).isFalse()

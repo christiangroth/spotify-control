@@ -6,7 +6,6 @@ import de.chrgroth.spotify.control.domain.model.playlist.PlaylistInfo
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistSettingsEntry
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistSettingsView
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistSyncStatus
-import de.chrgroth.spotify.control.domain.model.playlist.PlaylistType
 import de.chrgroth.spotify.control.domain.port.out.readmodel.PlaylistSettingsViewRepositoryPort
 import jakarta.enterprise.context.ApplicationScoped
 import kotlin.time.toJavaInstant
@@ -40,7 +39,7 @@ class PlaylistSettingsViewRepositoryAdapter(
           lastSnapshotIdSyncTime = entry.lastSnapshotIdSyncTime.toKotlinInstant(),
           name = entry.name,
           syncStatus = PlaylistSyncStatus.valueOf(entry.syncStatus),
-          type = entry.type?.let { PlaylistType.valueOf(it) },
+          type = entry.type?.toPlaylistType(),
           lastSyncTime = entry.lastSyncTime?.toKotlinInstant(),
         ),
         numberOfTracks = entry.numberOfTracks,
