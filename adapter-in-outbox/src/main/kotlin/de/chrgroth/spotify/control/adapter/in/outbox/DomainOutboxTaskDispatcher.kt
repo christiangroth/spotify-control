@@ -14,6 +14,7 @@ import de.chrgroth.spotify.control.domain.port.`in`.catalog.FollowSuggestionsPor
 import de.chrgroth.spotify.control.domain.port.`in`.infra.DashboardPort
 import de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort
 import de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackPort
+import de.chrgroth.spotify.control.domain.port.`in`.playlist.HistoryPlaylistMigrationPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.SingularityPort
@@ -37,6 +38,7 @@ class DomainOutboxTaskDispatcher(
   private val followSuggestions: FollowSuggestionsPort,
   private val singularity: SingularityPort,
   private val singularitySuggestions: SingularitySuggestionsPort,
+  private val historyPlaylistMigration: HistoryPlaylistMigrationPort,
 ) : ApplicationOutboxDispatcher {
 
   override fun getAllPartitions(): List<ApplicationOutboxPartition> = DomainOutboxPartition.all
@@ -77,6 +79,8 @@ class DomainOutboxTaskDispatcher(
         is DomainOutboxEvent.DiscardSingularityChallenger -> singularity.handle(event)
         is DomainOutboxEvent.ReconcileSingularityTracking -> singularity.handle(event)
         is DomainOutboxEvent.DetectSingularityChallenger -> singularity.handle(event)
+        is DomainOutboxEvent.MigrateAllToHistoryPlaylist -> historyPlaylistMigration.handle(event)
+        is DomainOutboxEvent.AddPlaylistTracks -> historyPlaylistMigration.handle(event)
       }
     }
 
