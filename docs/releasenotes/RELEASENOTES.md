@@ -1,3 +1,12 @@
+# 0.141.2 (2026.12.22)
+
+## Bugfixes / Chore
+* Fixed replacing tracks in playlists (e.g. the "Track From Original Release" fix and accepting singularity challengers), which Spotify rejected with an error.
+
+
+
+---
+
 # 0.141.1 (2026.12.22)
 
 ## Bugfixes / Chore
