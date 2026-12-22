@@ -110,9 +110,9 @@ class SingularityService(
     val endPlaylist = playlistRepository.findByPlaylistId(endInfo.spotifyPlaylistId) ?: return SingularityError.PLAYLISTS_NOT_CONFIGURED.left()
     val accessToken = spotifyAccessToken.getValidAccessToken()
 
-    val currentTrack = endPlaylist.tracks.withIndex().find { it.value.mainArtistId == artistId }
+    val currentTrack = endPlaylist.tracks.find { it.mainArtistId == artistId }
     val addOrReplaceResult = if (currentTrack != null) {
-      spotifyPlaylist.replacePlaylistTrack(accessToken, endInfo.spotifyPlaylistId, currentTrack.value.trackId.value, trackId.value, currentTrack.index)
+      spotifyPlaylist.replacePlaylistTracks(accessToken, endInfo.spotifyPlaylistId, mapOf(currentTrack.trackId.value to trackId.value))
     } else {
       spotifyPlaylist.addPlaylistTracks(accessToken, endInfo.spotifyPlaylistId, listOf(trackId.value))
     }

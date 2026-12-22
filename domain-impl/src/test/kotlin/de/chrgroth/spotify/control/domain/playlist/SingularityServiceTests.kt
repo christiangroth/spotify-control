@@ -230,7 +230,7 @@ class SingularityServiceTests {
     )
     every { playlistRepository.findByPlaylistId(endPlaylistId) } returns Playlist(endPlaylistId, listOf(buildPlaylistTrack("current-1", "artist-1")))
     every { spotifyAccessToken.getValidAccessToken() } returns accessToken
-    every { spotifyPlaylist.replacePlaylistTrack(accessToken, endPlaylistId, "current-1", "challenger-1", 0) } returns Unit.right()
+    every { spotifyPlaylist.replacePlaylistTracks(accessToken, endPlaylistId, mapOf("current-1" to "challenger-1")) } returns Unit.right()
     every { spotifyPlaylist.removePlaylistTracks(accessToken, stagingPlaylistId, listOf("challenger-1")) } returns Unit.right()
     every { appArtistRepository.updateSingularityCurrentTrack(artistId, TrackId("challenger-1"), any()) } just runs
     every { appTrackRepository.findByTrackIds(setOf(TrackId("challenger-1"))) } returns listOf(buildAppTrack("challenger-1", "Challenger Song", "artist-1", "Artist One"))

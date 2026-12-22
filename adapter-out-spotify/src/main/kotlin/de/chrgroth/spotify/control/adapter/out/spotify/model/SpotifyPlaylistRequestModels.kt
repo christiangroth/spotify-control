@@ -8,19 +8,8 @@ internal data class SpotifyRemoveTrackObject(
 )
 
 @Serializable
-internal data class SpotifyRemoveTrackAtPositionObject(
-  val uri: String,
-  val positions: List<Int>,
-)
-
-@Serializable
 internal data class SpotifyRemovePlaylistTracksRequest(
   val items: List<SpotifyRemoveTrackObject>,
-)
-
-@Serializable
-internal data class SpotifyRemovePlaylistTrackAtPositionRequest(
-  val items: List<SpotifyRemoveTrackAtPositionObject>,
 )
 
 @Serializable
