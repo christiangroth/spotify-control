@@ -1,3 +1,12 @@
+# 0.142.0 (2026.12.22)
+
+## New Features
+* The release list of a "Track From Original Release" violation is now always expanded and shows the newest release first.
+
+
+
+---
+
 # 0.141.4 (2026.12.22)
 
 ## Bugfixes / Chore
