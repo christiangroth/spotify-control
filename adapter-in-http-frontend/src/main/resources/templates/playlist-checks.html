@@ -63,8 +63,8 @@
                             <span class="flex-grow-1" style="min-width:0;word-break:break-word;">{violation.message}</span>
                         </label>
                         {#if violation.hasReleases}
-                        <details class="vio-releases">
-                            <summary>{playlists:checksReleasesSummary(violation.releases.size.formatted)}</summary>
+                        <div class="vio-releases">
+                            <div class="vio-releases-head">{playlists:checksReleasesSummary(violation.releases.size.formatted)}</div>
                             <ol class="rel-list">
                                 {#for release in violation.releases}
                                 <li class="rel{#if release.chosen} rel-chosen{/if}{#if release.current} rel-current{/if}{#if release.ineligibleReason} rel-ineligible{/if}">
@@ -82,7 +82,7 @@
                                 </li>
                                 {/for}
                             </ol>
-                        </details>
+                        </div>
                         {/if}
                         {/for}
                     </div>
@@ -111,7 +111,7 @@
         .app-chk { width: 22px; height: 22px; accent-color: #1db954; flex: none; margin: 0 4px 0 0; }
         #checks-root:not(.show-ok) .checks-ok { display: none; }
         .vio-releases { padding: 0 1rem .5rem 2.75rem; background-color: var(--color-bg-nested); font-size: .8rem; }
-        .vio-releases > summary { color: var(--color-text-muted); cursor: pointer; padding: .25rem 0; }
+        .vio-releases-head { color: var(--color-text-muted); padding: .25rem 0; }
         .rel-list { list-style: none; margin: .25rem 0 0; padding: 0 0 0 .75rem; border-left: 2px solid var(--color-border); }
         .rel { position: relative; padding: .3rem 0 .3rem .5rem; }
         .rel::before { content: ""; position: absolute; left: calc(-.75rem - 5px); top: .65rem; width: 8px; height: 8px; border-radius: 50%; background: var(--color-border-muted); }

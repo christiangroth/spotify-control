@@ -646,7 +646,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
     runner.run(playlistId, buildPlaylist(buildPlaylistTrack(current.id.value, current.albumId?.value)), null, emptyList()).violations.single().releases
 
   @Test
-  fun `run lists all releases of the song oldest first with classification, reason and markers`() {
+  fun `run lists all releases of the song newest first with classification, reason and markers`() {
     val current = buildAppTrack("t3", "Song A", "hits")
     givenCatalog(
       current,
@@ -659,16 +659,16 @@ class TrackFromLatestReleaseCheckRunnerTests {
 
     val releases = releasesFor(current)
 
-    assertThat(releases.map { it.albumId }).containsExactly("single", "album", "live", "hits", "deluxe")
+    assertThat(releases.map { it.albumId }).containsExactly("deluxe", "hits", "live", "album", "single")
     assertThat(releases.map { it.classification }).containsExactly(
-      ReleaseClassification.SINGLE, ReleaseClassification.ALBUM, ReleaseClassification.ALBUM, ReleaseClassification.OTHER, ReleaseClassification.ALBUM,
+      ReleaseClassification.ALBUM, ReleaseClassification.OTHER, ReleaseClassification.ALBUM, ReleaseClassification.ALBUM, ReleaseClassification.SINGLE,
     )
     assertThat(releases.map { it.ineligibleReason }).containsExactly(
-      null, null, ReleaseIneligibleReason.LIVE, ReleaseIneligibleReason.COMPILATION, ReleaseIneligibleReason.REISSUE,
+      ReleaseIneligibleReason.REISSUE, ReleaseIneligibleReason.COMPILATION, ReleaseIneligibleReason.LIVE, null, null,
     )
     assertThat(releases.filter { it.current }.map { it.albumId }).containsExactly("hits")
     assertThat(releases.filter { it.chosen }.map { it.albumId }).containsExactly("album")
-    assertThat(releases.first()).isEqualTo(
+    assertThat(releases.last()).isEqualTo(
       ViolationRelease(
         albumId = "single",
         title = "Song A",
@@ -694,10 +694,10 @@ class TrackFromLatestReleaseCheckRunnerTests {
     val releases = releasesFor(current)
 
     assertThat(releases.map { Triple(it.albumId, it.classification, it.albumType) }).containsExactly(
-      Triple("single", ReleaseClassification.SINGLE, "single"),
       Triple("ep", ReleaseClassification.EP, "single"),
+      Triple("single", ReleaseClassification.SINGLE, "single"),
     )
-    assertThat(releases.map { it.current to it.chosen }).containsExactly(true to false, false to true)
+    assertThat(releases.map { it.current to it.chosen }).containsExactly(false to true, true to false)
   }
 
   @Test
@@ -710,7 +710,7 @@ class TrackFromLatestReleaseCheckRunnerTests {
       buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album") to listOf(buildAppTrack("t1", "Song A", "album-old")),
     )
 
-    assertThat(releasesFor(current).map { it.albumId }).containsExactly("album-old", "album-new", "undated")
+    assertThat(releasesFor(current).map { it.albumId }).containsExactly("album-new", "album-old", "undated")
   }
 
   @Test
