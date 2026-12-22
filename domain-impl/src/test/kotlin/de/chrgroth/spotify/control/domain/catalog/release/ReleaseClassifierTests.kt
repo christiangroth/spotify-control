@@ -78,6 +78,38 @@ class ReleaseClassifierTests {
   @ParameterizedTest
   @ValueSource(
     strings = [
+      "Clayman (Reissue 2014)", "Album (Remastered 2011)", "Album (20th Anniversary Edition)", "Meteora 20th Anniversary Edition",
+      "Album [Remastered 2011]", "Album - Remastered", "Album (Reissue)", "Album (2010 Remaster)", "Album Remastered Edition",
+    ],
+  )
+  fun `isRemaster detects remasters, anniversary editions and reissues by title alone`(title: String) {
+    assertThat(ReleaseClassifier.isRemasterTitle(title)).isTrue()
+    assertThat(ReleaseClassifier.isRemaster(album("remaster", title), emptyList())).isTrue()
+    assertThat(ReleaseClassifier.isReissue(album("remaster", title), emptyList())).isTrue()
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = [
+      "Album (Deluxe Edition)", "Album (Deluxe)", "Album (Super Deluxe)", "Album (Bonus Track Version)", "Album (Bonus Edition)",
+      "Album (Special Edition)", "Album (Expanded Edition)", "Album (Expanded)", "Album (Tour Edition)", "Album Revisited", "Album Redux",
+      "Album (Legacy Edition)", "Anniversary", "Remastered",
+    ],
+  )
+  fun `isRemaster ignores non-remaster editions and ordinary titles`(title: String) {
+    assertThat(ReleaseClassifier.isRemasterTitle(title)).isFalse()
+    assertThat(ReleaseClassifier.isRemaster(album("edition", title), listOf(album("original", "Album")))).isFalse()
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["Album (20th Anniversary)", "Album Remastered", "Album Reissue"])
+  fun `isRemaster detects marker words referring to another album`(title: String) {
+    assertThat(ReleaseClassifier.isRemaster(album("remaster", title), listOf(album("original", "Album")))).isTrue()
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = [
       "Live in Lockdown", "1000th Show Live", "Live And Loud 2009", "Live at Wacken", "Album (Live)", "Album [Live]", "Album - Live",
       "Alive From The Roundhouse - Live", "MTV Unplugged", "In Concert",
     ],

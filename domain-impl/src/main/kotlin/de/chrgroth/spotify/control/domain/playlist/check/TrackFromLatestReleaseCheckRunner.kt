@@ -100,7 +100,8 @@ class TrackFromLatestReleaseCheckRunner(
    * of a song that exists on no regular album or EP ([ReleaseCatalog.withDeluxeOnly]); among the rest the highest
    * [ReleaseCatalog.Release.rank] wins (album > EP > single), then the earliest release date. No violation if nothing
    * eligible exists, if the current track's release is eligible and ties with the winner, if it has the winner's
-   * normalized title and rank (duplicate album ids), or if it is a live release (the original of that live recording).
+   * normalized title and rank (duplicate album ids), if it is a live release (the original of that live recording),
+   * or if it is a remaster/anniversary reissue (tracks already on a remaster stay there).
    */
   private fun buildViolation(position: Int, currentTrack: AppTrack, catalog: ReleaseCatalog): TrackViolation? {
     val currentAlbumRelease = currentTrack.albumId?.let { catalog.release(it) }
@@ -109,6 +110,9 @@ class TrackFromLatestReleaseCheckRunner(
     // title (e.g. "Song - Live" bonus tracks on a studio album) are usually different recordings, and live releases are
     // never a target, so there is nothing to upgrade to.
     if (currentAlbumRelease?.live ?: ReleaseClassifier.isLiveTitle(currentTrack.albumName)) return null
+
+    // Tracks on a remaster, anniversary edition or reissue stay there instead of moving back to the original album.
+    if (currentAlbumRelease?.remaster ?: ReleaseClassifier.isRemasterTitle(currentTrack.albumName)) return null
 
     val discoveredCandidates = catalog.candidates(currentTrack.artistId, TrackTitleNormalizer.normalize(currentTrack.title))
 

@@ -89,13 +89,16 @@ class ReleaseCatalog(
     val albumTracks = tracksByAlbumId[album.id].orEmpty()
     val live = ReleaseClassifier.isLiveTitle(album.title) ||
       albumTracks.count { LIVE_TRACK_MARKER.containsMatchIn(it.title.lowercase()) } * 2 > albumTracks.size
+    val compilation = album.type.equals(TYPE_COMPILATION, ignoreCase = true)
+    val otherAlbums = album.artistId?.let { albumsByArtistId[it] }.orEmpty()
+    val remaster = !live && !compilation && ReleaseClassifier.isRemaster(album, otherAlbums)
     val ineligibleReason = when {
       live -> ReleaseIneligibleReason.LIVE
-      album.type.equals(TYPE_COMPILATION, ignoreCase = true) -> ReleaseIneligibleReason.COMPILATION
-      ReleaseClassifier.isReissue(album, album.artistId?.let { albumsByArtistId[it] }.orEmpty()) -> ReleaseIneligibleReason.REISSUE
+      compilation -> ReleaseIneligibleReason.COMPILATION
+      remaster || ReleaseClassifier.isReissue(album, otherAlbums) -> ReleaseIneligibleReason.REISSUE
       else -> null
     }
-    return Release(album, rank(album, albumTracks.size), ineligibleReason, live, normalizeAlbumTitle(album.title))
+    return Release(album, rank(album, albumTracks.size), ineligibleReason, live, normalizeAlbumTitle(album.title), remaster = remaster)
   }
 
   /** Case, whitespace and punctuation insensitive ("Absolution…" equals "absolution..."); `null` for untitled albums. */
@@ -115,6 +118,7 @@ class ReleaseCatalog(
    * @property live the album is a live release (by title, or most of its tracks are marked live).
    * @property normalizedTitle album title for detecting duplicate album ids of the same release.
    * @property deluxeOnly a deluxe edition that is the album version of a song existing on no regular album or EP (see [withDeluxeOnly]).
+   * @property remaster the album is a remaster, anniversary edition or reissue (not live or compilation); never a target, and tracks already on it stay there.
    */
   data class Release(
     val album: AppAlbum,
@@ -123,10 +127,12 @@ class ReleaseCatalog(
     val live: Boolean,
     val normalizedTitle: String?,
     val deluxeOnly: Boolean = false,
+    val remaster: Boolean = false,
   ) {
     /**
      * Compilations, live releases and reissues (remaster, deluxe, revisited, ...) never replace another version of a
-     * song, but are themselves replaced by the original.
+     * song; non-remaster reissues (e.g. deluxe, bonus, special, expanded, tour) are themselves replaced by the original,
+     * while tracks on a remaster/anniversary reissue stay there.
      */
     val neverTarget: Boolean get() = ineligibleReason != null
 
