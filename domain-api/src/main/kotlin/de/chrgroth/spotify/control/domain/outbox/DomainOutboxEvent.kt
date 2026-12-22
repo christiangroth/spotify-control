@@ -562,49 +562,6 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
     }
   }
 
-  /**
-   * One-time move of the songs in the history playlist that were released after the history year into the year playlist
-   * of their release year (see HistoryToYearPlaylistsService). Only enqueues [MovePlaylistTracks] batches.
-   * payload = ""
-   */
-  data class MoveHistorySongsToYearPlaylists(val placeholder: String = "") : DomainOutboxEvent {
-    override val key = KEY
-    override val deduplicationKey = KEY
-    override val partition = DomainOutboxPartition.ToSpotifyPlaylist
-    override val serializePayload = ""
-
-    companion object {
-      const val KEY = "MoveHistorySongsToYearPlaylists"
-    }
-  }
-
-  /**
-   * Removes [removeTrackIds] from [sourcePlaylistId], then appends up to 100 [addTrackIds] to [targetPlaylistId] in
-   * Spotify and enqueues a [SyncPlaylistData] for both. Removing first keeps a retry free of duplicates: removing again
-   * is a no-op, and the add is a single Spotify call.
-   * payload = "$sourcePlaylistId\n$targetPlaylistId\n${removeTrackIds comma-joined}\n${addTrackIds comma-joined}"
-   */
-  data class MovePlaylistTracks(
-    val sourcePlaylistId: String,
-    val targetPlaylistId: String,
-    val removeTrackIds: List<String>,
-    val addTrackIds: List<String>,
-  ) : DomainOutboxEvent {
-    override val key = KEY
-    override val serializePayload = listOf(sourcePlaylistId, targetPlaylistId, removeTrackIds.joinToString(","), addTrackIds.joinToString(",")).joinToString("\n")
-    override val deduplicationKey = "$KEY:$sourcePlaylistId:$targetPlaylistId:${serializePayload.hashCode()}"
-    override val partition = DomainOutboxPartition.ToSpotifyPlaylist
-
-    companion object {
-      const val KEY = "MovePlaylistTracks"
-      fun fromPayload(payload: String): MovePlaylistTracks {
-        val parts = payload.split('\n')
-        fun ids(index: Int) = parts.getOrNull(index)?.takeIf { it.isNotEmpty() }?.split(",").orEmpty()
-        return MovePlaylistTracks(parts[0], parts[1], ids(2), ids(3))
-      }
-    }
-  }
-
   companion object {
     val allKeys: List<String> = listOf(
       FetchPlaybackData.KEY,
@@ -634,8 +591,6 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
       DiscardSingularityChallenger.KEY,
       ReconcileSingularityTracking.KEY,
       DetectSingularityChallenger.KEY,
-      MoveHistorySongsToYearPlaylists.KEY,
-      MovePlaylistTracks.KEY,
     )
 
     @Suppress("CyclomaticComplexMethod")
@@ -667,8 +622,6 @@ sealed interface DomainOutboxEvent : ApplicationOutboxEvent {
       DiscardSingularityChallenger.KEY -> DiscardSingularityChallenger.fromPayload(payload)
       ReconcileSingularityTracking.KEY -> ReconcileSingularityTracking.fromPayload(payload)
       DetectSingularityChallenger.KEY -> DetectSingularityChallenger.fromPayload(payload)
-      MoveHistorySongsToYearPlaylists.KEY -> MoveHistorySongsToYearPlaylists()
-      MovePlaylistTracks.KEY -> MovePlaylistTracks.fromPayload(payload)
       else -> throw IllegalArgumentException("Unknown outbox event type: $key")
     }
   }
