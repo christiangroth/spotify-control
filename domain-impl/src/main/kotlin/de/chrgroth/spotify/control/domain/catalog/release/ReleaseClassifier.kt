@@ -44,7 +44,7 @@ object ReleaseClassifier {
 
   /** Unambiguous reissue words, recognized from the title alone when they appear in a trailing bracket group or dash suffix. */
   private const val REISSUE_TITLE_WORDS =
-    """edition|deluxe|expanded|bonus|legacy|collector'?s|super\s+deluxe|$REMASTER_WORDS"""
+    """edition|deluxe|expanded|bonus|special|tour|legacy|collector'?s|super\s+deluxe|$REMASTER_WORDS"""
 
   /**
    * Matches trailing bracket groups, dash suffixes, or "... Edition" endings containing one of [words]/[editionPrefixes],
@@ -123,6 +123,12 @@ object ReleaseClassifier {
         other.title?.lowercase()?.let { otherTitle -> otherTitle.isNotBlank() && title.contains(otherTitle) } == true
     }
 
+  /** Whether a title marks a deluxe, bonus, special, expanded or tour edition eligible for its own new tracks. */
+  fun isDeluxeEditionTitle(title: String?): Boolean {
+    val normalized = title?.lowercase()?.trim()?.replace(Regex("""\s+"""), " ") ?: return false
+    if (isRemasterTitle(normalized)) return false
+    return Regex("""\b(?:deluxe|bonus|special|expanded|tour)\b""").containsMatchIn(normalized) && isReissueTitle(normalized)
+  }
   /** Whether the album title alone marks a live release (see [LIVE_TITLE_PATTERNS]). */
   fun isLiveTitle(title: String?): Boolean {
     val normalized = title?.lowercase()?.trim() ?: return false

@@ -373,6 +373,33 @@ class TrackFromLatestReleaseCheckRunnerTests {
   }
 
   @Test
+  fun `run keeps a bonus edition track when the base album is absent`() {
+    val current = buildAppTrack("bonus", "Untethered Angel", "bonus")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-30", title = "Untethered Angel", totalTracks = 1) to
+        listOf(buildAppTrack("single-track", "Untethered Angel", "single")),
+      buildAppAlbum("bonus", releaseDate = "2019-02-22", title = "Distance Over Time (Bonus Track Version)") to listOf(current),
+    )
+
+    assertThat(violationsFor(current)).isEmpty()
+  }
+
+  @Test
+  fun `run replaces a single with a bonus edition when the base album is absent`() {
+    val current = buildAppTrack("single-track", "Untethered Angel", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-30", title = "Untethered Angel", totalTracks = 1) to listOf(current),
+      buildAppAlbum("bonus", releaseDate = "2019-02-22", title = "Distance Over Time (Bonus Track Version)") to
+        listOf(buildAppTrack("bonus-track", "Untethered Angel", "bonus")),
+    )
+
+    assertThat(violationsFor(current)).containsExactly("Artist A – Untethered Angel (Untethered Angel → Distance Over Time (Bonus Track Version))")
+    assertThat(releasesFor(current).single { it.albumId == "bonus" }.classification).isEqualTo(ReleaseClassification.DELUXE_ONLY)
+  }
+
+  @Test
   fun `run prefers the earliest deluxe edition of a deluxe-only song`() {
     val current = buildAppTrack("x1", "No Way Out", "venom-expanded")
     venomCatalog(
