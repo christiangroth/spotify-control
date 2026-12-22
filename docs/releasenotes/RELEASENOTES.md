@@ -1,3 +1,12 @@
+# 0.142.3 (2026.12.22)
+
+## Bugfixes / Chore
+* Deluxe and bonus editions can now keep tracks that have no regular album or EP version, even when the base album is absent.
+
+
+
+---
+
 # 0.142.2 (2026.12.22)
 
 ## Bugfixes / Chore
