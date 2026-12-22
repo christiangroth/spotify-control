@@ -5,6 +5,7 @@ import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogPort
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.FollowSuggestionsPort
 import de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort
 import de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackPort
+import de.chrgroth.spotify.control.domain.port.`in`.playlist.HistoryToYearPlaylistsPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.SingularityPort
@@ -52,6 +53,9 @@ class DomainOutboxContractTests {
     DomainOutboxEvent.DiscardSingularityChallenger("artist-1", "track-1"),
     DomainOutboxEvent.ReconcileSingularityTracking("playlist-1"),
     DomainOutboxEvent.DetectSingularityChallenger("album-1"),
+    DomainOutboxEvent.MoveHistorySongsToYearPlaylists(),
+    DomainOutboxEvent.MovePlaylistTracks("history", "2018", listOf("t1", "t2"), listOf("t1")),
+    DomainOutboxEvent.MovePlaylistTracks("history", "2018", listOf("t1"), emptyList()),
   )
 
   @Test
@@ -151,7 +155,7 @@ class DomainOutboxContractTests {
     val allPortMethods = listOf(
       PlaybackPort::class, PlaybackAggregationPort::class, CatalogPort::class,
       PlaylistPort::class, PlaylistCheckPort::class, UserProfilePort::class, FollowSuggestionsPort::class, SingularityPort::class,
-      SingularitySuggestionsPort::class,
+      SingularitySuggestionsPort::class, HistoryToYearPlaylistsPort::class,
     )
       .flatMap { it.java.methods.toList() }
     allEvents.forEach { event ->
