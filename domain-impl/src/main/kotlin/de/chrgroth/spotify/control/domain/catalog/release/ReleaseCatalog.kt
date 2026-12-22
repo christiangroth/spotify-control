@@ -24,7 +24,6 @@ class ReleaseCatalog(
   private val albumById: Map<AlbumId, AppAlbum> = albumsByArtistId.values.flatten().associateBy { it.id }
   private val releaseByAlbumId = HashMap<AlbumId, Release>()
   private val candidatesByArtistId = HashMap<ArtistId, Map<String, List<Candidate>>>()
-  private val editionOfKnownAlbumByAlbumId = HashMap<AlbumId, Boolean>()
 
   fun release(albumId: AlbumId): Release? = albumById[albumId]?.let { releaseOf(it) }
 
@@ -40,14 +39,13 @@ class ReleaseCatalog(
   /**
    * Song-specific view of the [candidates] of one song: if the song appears on a deluxe edition of an album but on no
    * regular album or EP, it is new material of that edition, so those editions count as the album version (eligible,
-   * [Release.deluxeOnly]); the earliest one wins as usual. An edition only counts if its regular base album is in the
-   * catalog (see [isEditionOfKnownAlbum]): only then is it known that the song is missing from the regular album, rather
-   * than the regular album missing from Spotify. Otherwise, e.g. for remasters republishing the regular album,
-   * [candidates] is returned unchanged.
+   * [Release.deluxeOnly]); the earliest one wins as usual, whether or not its base album is in the catalog. Remasters,
+   * anniversary editions and other reissues remain ineligible.
    */
   fun withDeluxeOnly(candidates: List<Candidate>): List<Candidate> {
     if (candidates.any { !it.release.neverTarget && it.release.rank >= RANK_EP }) return candidates
-    val editionAlbumIds = candidates.map { it.release }.filter { isEditionOfKnownAlbum(it) }.map { it.album.id }.toSet()
+    if (candidates.none { !it.release.neverTarget && it.release.rank == RANK_SINGLE }) return candidates
+    val editionAlbumIds = candidates.map { it.release }.filter { isDeluxeEdition(it) }.map { it.album.id }.toSet()
     if (editionAlbumIds.isEmpty()) return candidates
     return candidates.map { if (it.release.album.id in editionAlbumIds) it.copy(release = it.release.copy(ineligibleReason = null, deluxeOnly = true)) else it }
   }
@@ -56,16 +54,9 @@ class ReleaseCatalog(
    * An album-rank reissue whose title starts with the title of an eligible regular album of the same artist, e.g.
    * "Venom (Deluxe Edition)" next to "Venom".
    */
-  private fun isEditionOfKnownAlbum(release: Release): Boolean {
+  private fun isDeluxeEdition(release: Release): Boolean {
     if (release.ineligibleReason != ReleaseIneligibleReason.REISSUE || release.rank != RANK_ALBUM) return false
-    val editionTitle = release.normalizedTitle ?: return false
-    return editionOfKnownAlbumByAlbumId.getOrPut(release.album.id) {
-      release.album.artistId?.let { albumsByArtistId[it] }.orEmpty().any { other ->
-        val base = other.takeIf { it.id != release.album.id }?.let { releaseOf(it) }?.takeIf { !it.neverTarget && it.rank == RANK_ALBUM }
-        val baseTitle = base?.normalizedTitle
-        baseTitle != null && editionTitle.startsWith("$baseTitle ")
-      }
-    }
+    return ReleaseClassifier.isDeluxeEditionTitle(release.album.title)
   }
 
   /** The best eligible candidate (never-target releases excluded), or `null` if none is eligible. */
