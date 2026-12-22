@@ -1,3 +1,12 @@
+# 0.140.3 (2026.12.22)
+
+## Bugfixes / Chore
+* Removed the playlist type ALL and cleaned up the stored data and check results of the former "All" playlist.
+
+
+
+---
+
 # 0.140.2 (2026.12.22)
 
 ## Bugfixes / Chore
