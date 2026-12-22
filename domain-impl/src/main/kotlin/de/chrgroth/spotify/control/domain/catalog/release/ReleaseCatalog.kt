@@ -4,6 +4,8 @@ import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
 import de.chrgroth.spotify.control.domain.model.catalog.AppAlbum
 import de.chrgroth.spotify.control.domain.model.catalog.AppTrack
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseClassification
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseIneligibleReason
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
 
@@ -54,10 +56,13 @@ class ReleaseCatalog(
     val albumTracks = tracksByAlbumId[album.id].orEmpty()
     val live = ReleaseClassifier.isLiveTitle(album.title) ||
       albumTracks.count { LIVE_TRACK_MARKER.containsMatchIn(it.title.lowercase()) } * 2 > albumTracks.size
-    val neverTarget = live ||
-      album.type.equals(TYPE_COMPILATION, ignoreCase = true) ||
-      ReleaseClassifier.isReissue(album, album.artistId?.let { albumsByArtistId[it] }.orEmpty())
-    return Release(album, rank(album, albumTracks.size), neverTarget, live, normalizeAlbumTitle(album.title))
+    val ineligibleReason = when {
+      live -> ReleaseIneligibleReason.LIVE
+      album.type.equals(TYPE_COMPILATION, ignoreCase = true) -> ReleaseIneligibleReason.COMPILATION
+      ReleaseClassifier.isReissue(album, album.artistId?.let { albumsByArtistId[it] }.orEmpty()) -> ReleaseIneligibleReason.REISSUE
+      else -> null
+    }
+    return Release(album, rank(album, albumTracks.size), ineligibleReason, live, normalizeAlbumTitle(album.title))
   }
 
   /** Case, whitespace and punctuation insensitive ("Absolution…" equals "absolution..."); `null` for untitled albums. */
@@ -73,12 +78,32 @@ class ReleaseCatalog(
 
   /**
    * @property rank album > EP > single > anything else.
-   * @property neverTarget compilations, live releases and reissues (remaster, deluxe, revisited, ...) never replace
-   * another version of a song, but are themselves replaced by the original.
+   * @property ineligibleReason why the release is never a target, `null` if it is eligible (see [neverTarget]).
    * @property live the album is a live release (by title, or most of its tracks are marked live).
    * @property normalizedTitle album title for detecting duplicate album ids of the same release.
    */
-  data class Release(val album: AppAlbum, val rank: Int, val neverTarget: Boolean, val live: Boolean, val normalizedTitle: String?) {
+  data class Release(
+    val album: AppAlbum,
+    val rank: Int,
+    val ineligibleReason: ReleaseIneligibleReason?,
+    val live: Boolean,
+    val normalizedTitle: String?,
+  ) {
+    /**
+     * Compilations, live releases and reissues (remaster, deluxe, revisited, ...) never replace another version of a
+     * song, but are themselves replaced by the original.
+     */
+    val neverTarget: Boolean get() = ineligibleReason != null
+
+    /** The rank as shown to the user. */
+    val classification: ReleaseClassification
+      get() = when (rank) {
+        RANK_ALBUM -> ReleaseClassification.ALBUM
+        RANK_EP -> ReleaseClassification.EP
+        RANK_SINGLE -> ReleaseClassification.SINGLE
+        else -> ReleaseClassification.OTHER
+      }
+
     /** Same normalized title and rank: Spotify lists the same album under several ids (regions, re-uploads with other dates). */
     fun isDuplicateOf(other: Release): Boolean = normalizedTitle != null && normalizedTitle == other.normalizedTitle && rank == other.rank
   }

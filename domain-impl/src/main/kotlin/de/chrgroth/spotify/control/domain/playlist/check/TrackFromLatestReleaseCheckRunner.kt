@@ -9,6 +9,8 @@ import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.Playlist
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckViolation
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistId
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseClassification
+import de.chrgroth.spotify.control.domain.model.playlist.ViolationRelease
 import de.chrgroth.spotify.control.domain.catalog.release.ReleaseCatalog
 import de.chrgroth.spotify.control.domain.catalog.release.ReleaseClassifier
 import de.chrgroth.spotify.control.domain.catalog.release.TrackTitleNormalizer
@@ -40,7 +42,7 @@ class TrackFromLatestReleaseCheckRunner(
     currentPlaylistInfo: PlaylistInfo?,
     allPlaylistInfos: List<PlaylistInfo>,
   ): AppPlaylistCheck {
-    val violations = findViolations(playlist).map { PlaylistCheckViolation(id = it.id, message = it.message) }
+    val violations = findViolations(playlist).map { PlaylistCheckViolation(id = it.id, message = it.message, releases = it.releases) }
     return AppPlaylistCheck(
       checkId = "$playlistId:$checkId",
       playlistId = PlaylistId(playlistId),
@@ -131,12 +133,49 @@ class TrackFromLatestReleaseCheckRunner(
       ?: currentTrack.albumName
       ?: "Unknown Album"
     val artistName = currentTrack.artistName ?: "Unknown Artist"
+    if (isAlreadyBest) return null
     return TrackViolation(
       position = position,
       oldTrackId = currentTrack.id.value,
       newTrackId = best.track.id.value,
       message = "$artistName – ${currentTrack.title} ($currentAlbumTitle → ${best.release.album.title ?: "Unknown Album"})",
-    ).takeUnless { isAlreadyBest }
+      releases = releasesOf(candidates, currentTrack, best),
+    )
+  }
+
+  /**
+   * All releases the song exists on, oldest first (unknown dates last), each marked as current and/or chosen, so the
+   * user can follow why [best] was picked. Purely descriptive: does not influence which target is chosen.
+   */
+  private fun releasesOf(candidates: List<ReleaseCatalog.Candidate>, currentTrack: AppTrack, best: ReleaseCatalog.Candidate): List<ViolationRelease> {
+    val releases = candidates.map { it.release }.distinctBy { it.album.id }
+      .sortedWith { a, b -> ReleaseClassifier.compareReleaseDates(a.album, b.album).takeIf { it != 0 } ?: a.album.id.value.compareTo(b.album.id.value) }
+      .map { release ->
+        ViolationRelease(
+          albumId = release.album.id.value,
+          title = release.album.title,
+          releaseDate = release.album.releaseDate,
+          albumType = release.album.type,
+          classification = release.classification,
+          ineligibleReason = release.ineligibleReason,
+          current = release.album.id == currentTrack.albumId,
+          chosen = release.album.id == best.release.album.id,
+        )
+      }
+    // The current track's album is not in the catalog (not synced yet): still show where the track comes from.
+    val unknownCurrent = currentTrack.albumId?.takeIf { albumId -> releases.none { it.current } }?.let { albumId ->
+      ViolationRelease(
+        albumId = albumId.value,
+        title = currentTrack.albumName,
+        releaseDate = null,
+        albumType = null,
+        classification = ReleaseClassification.UNKNOWN,
+        ineligibleReason = null,
+        current = true,
+        chosen = false,
+      )
+    }
+    return releases + listOfNotNull(unknownCurrent)
   }
 
   private data class TrackViolation(
@@ -144,6 +183,7 @@ class TrackFromLatestReleaseCheckRunner(
     val oldTrackId: String,
     val newTrackId: String,
     val message: String,
+    val releases: List<ViolationRelease>,
   ) {
     // Includes the position to disambiguate the same track appearing multiple times in a playlist.
     val id: String get() = "$oldTrackId@$position"

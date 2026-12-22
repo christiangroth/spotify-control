@@ -30,9 +30,12 @@ import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckStats
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckViolation
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistInfo
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseClassification
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseIneligibleReason
 import de.chrgroth.spotify.control.domain.model.playlist.SingularityArtistReview
 import de.chrgroth.spotify.control.domain.model.playlist.SingularityChallengerGroup
 import de.chrgroth.spotify.control.domain.model.playlist.SingularityTrackInfo
+import de.chrgroth.spotify.control.domain.model.playlist.ViolationRelease
 import de.chrgroth.spotify.control.domain.model.user.RuntimeConfig
 import de.chrgroth.spotify.control.domain.model.viewer.MongoViewerField
 import de.chrgroth.spotify.control.domain.model.viewer.MongoViewerResult
@@ -58,6 +61,9 @@ import kotlinx.datetime.LocalDate
 @TemplateData(target = PlaylistChecksResource.PlaylistCheckRow::class)
 @TemplateData(target = AppPlaylistCheck::class)
 @TemplateData(target = PlaylistCheckViolation::class)
+@TemplateData(target = ViolationRelease::class)
+@TemplateData(target = ReleaseClassification::class)
+@TemplateData(target = ReleaseIneligibleReason::class)
 @TemplateData(target = LogUiGroup::class)
 @TemplateData(target = PlaylistsResource.PlaylistRow::class)
 @TemplateData(target = FollowSuggestionsResource.FollowCandidateRow::class)

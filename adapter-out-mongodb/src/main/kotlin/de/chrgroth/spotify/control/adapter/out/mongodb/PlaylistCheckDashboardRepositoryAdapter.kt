@@ -3,7 +3,6 @@ package de.chrgroth.spotify.control.adapter.out.mongodb
 import de.chrgroth.spotify.control.adapter.out.mongodb.MongoQueryMetrics.Companion.SINGLETON_ID
 import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckDashboardSummary
-import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckViolation
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistId
 import de.chrgroth.spotify.control.domain.port.out.readmodel.PlaylistCheckDashboardRepositoryPort
 import jakarta.enterprise.context.ApplicationScoped
@@ -37,7 +36,7 @@ class PlaylistCheckDashboardRepositoryAdapter(
         playlistId = PlaylistId(entry.playlistId),
         lastCheck = entry.lastCheck.toKotlinInstant(),
         succeeded = entry.succeeded,
-        violations = entry.violations.map { violation -> PlaylistCheckViolation(id = violation.id, message = violation.message) },
+        violations = entry.violations.map { it.toDomain() },
       )
     },
   )
@@ -51,12 +50,7 @@ class PlaylistCheckDashboardRepositoryAdapter(
         playlistId = check.playlistId.value
         lastCheck = check.lastCheck.toJavaInstant()
         succeeded = check.succeeded
-        violations = check.violations.map { violation ->
-          PlaylistCheckViolationDocument().apply {
-            id = violation.id
-            message = violation.message
-          }
-        }
+        violations = check.violations.map { it.toDocument() }
       }
     }
   }

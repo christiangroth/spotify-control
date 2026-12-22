@@ -8,6 +8,8 @@ import de.chrgroth.spotify.control.domain.model.playlist.AppPlaylistCheck
 import de.chrgroth.spotify.control.domain.model.playlist.Playlist
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckDashboardSummary
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistCheckViolation
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseClassification
+import de.chrgroth.spotify.control.domain.model.playlist.ViolationRelease
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistInfo
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
@@ -226,6 +228,30 @@ class PlaylistCheckServiceTests {
     assertThat(result.isRight()).isTrue()
     verify(exactly = 0) { notification.notifyCheckPassed(any(), any()) }
     verify(exactly = 1) { notification.notifyViolationsChanged(check, "Playlist $playlistId", 1) }
+  }
+
+  @Test
+  fun `handle does not send notification when only the release details of the violations changed`() {
+    val playlist = buildPlaylist(listOf(buildTrack("t1")))
+    val release = ViolationRelease("album", "Album", "2020-01-01", "album", ReleaseClassification.ALBUM, null, current = false, chosen = true)
+    val check = buildCheck(succeeded = false, violations = listOf(PlaylistCheckViolation("a", "Artist A – Track A", listOf(release))))
+    val previousCheck = buildCheck(succeeded = false, violations = listOf(PlaylistCheckViolation("a", "Artist A – Track A")))
+    setupCheckRunner(check)
+    every { currentUserResolver.userId() } returns userId
+    every { playlistRepository.findByPlaylistId(playlistId) } returns playlist
+    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo())
+    every { playlistCheckRepository.findByCheckId(fullCheckId) } returns previousCheck
+    every { playlistCheckRepository.save(any()) } just runs
+    every { dashboardRefresh.notifyUserPlaylistChecks() } just runs
+    every { playlistCheckRepository.findAll() } returns emptyList()
+    every { playlistCheckDashboardRepository.save(any()) } just runs
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = adapter.handle(event)
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { notification.notifyCheckPassed(any(), any()) }
+    verify(exactly = 0) { notification.notifyViolationsChanged(any(), any(), any()) }
   }
 
   @Test
