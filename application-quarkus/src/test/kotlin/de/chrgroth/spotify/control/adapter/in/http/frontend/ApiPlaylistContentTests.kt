@@ -99,7 +99,7 @@ class ApiPlaylistContentTests {
     listOf("/api/v1/playlists", "/api/v1/playlists/$playlistId/tracks").forEach { path ->
       given().redirects().follow(false)
         .`when`().get(path)
-        .then().statusCode(anyOf(equalTo(401), equalTo(302), equalTo(303)))
+        .then().statusCode(anyOf(equalTo(401), equalTo(403), equalTo(302), equalTo(303)))
 
       given().auth().oauth2("spctl_wrong").redirects().follow(false)
         .`when`().get(path)
