@@ -1,3 +1,12 @@
+# 0.140.2 (2026.12.22)
+
+## Bugfixes / Chore
+* The history playlist is now recognized by its name "history-2017" (instead of "2017-history"), and the one-time migration of the "All" playlist runs again.
+
+
+
+---
+
 # 0.140.1 (2026.12.22)
 
 ## Bugfixes / Chore
