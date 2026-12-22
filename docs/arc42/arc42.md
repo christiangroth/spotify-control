@@ -698,7 +698,7 @@ Architecture documentation (`docs/arc42`), ADRs (`docs/adr`), and release notes 
 | Main Artist | The first artist listed on a Spotify track/album; the only artist that determines catalog sync scope and deletion for multi-artist tracks/albums. |
 | Outbox      | A persistent task queue used to reliably dispatch Spotify API calls and domain events asynchronously                  |
 | Outbox Partition | A named queue lane within the outbox (e.g. `to-spotify-catalog`) with its own throttle and pause/resume state. |
-| Playlist Type | Classification of a locally-mirrored playlist (`ALL`/`YEAR`/`SINGULARITY`/`UNKNOWN`) that determines which playlist checks apply to it. |
+| Playlist Type | Classification of a locally-mirrored playlist (`YEAR`/`HISTORY`/`SINGULARITY`/`SINGULARITY_STAGING`/`UNKNOWN`) that determines which playlist checks apply to it. |
 | Rotating Partition | The `dayOfYear % 14` slice used by `ArtistCatalogSyncJob` to spread the daily catalog resync across ~14 days; unrelated to outbox partitions. |
 | Snapshot ID | A Spotify-provided identifier that changes whenever a playlist is modified; used to detect changes efficiently        |
 | SSE         | Server-Sent Events – a mechanism for the server to push real-time updates to the browser                              |

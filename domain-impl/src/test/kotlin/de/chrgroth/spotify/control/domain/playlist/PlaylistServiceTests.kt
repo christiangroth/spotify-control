@@ -955,7 +955,7 @@ class PlaylistServiceTests {
   }
 
   @Test
-  fun `updateSyncStatus sets type ALL when activating playlist named All`() {
+  fun `updateSyncStatus sets type UNKNOWN when activating playlist named All`() {
     every { currentUserResolver.userId() } returns userId
     every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("p1", syncStatus = PlaylistSyncStatus.PASSIVE, name = "All"))
     every { playlistRepository.replaceAll(any()) } just runs
@@ -967,23 +967,7 @@ class PlaylistServiceTests {
     assertThat(result.isRight()).isTrue()
     val savedSlot = slot<List<PlaylistInfo>>()
     verify { playlistRepository.replaceAll(capture(savedSlot)) }
-    assertThat(savedSlot.captured.find { it.spotifyPlaylistId == "p1" }!!.type).isEqualTo(PlaylistType.ALL)
-  }
-
-  @Test
-  fun `updateSyncStatus sets type ALL when activating playlist named all case-insensitive`() {
-    every { currentUserResolver.userId() } returns userId
-    every { playlistRepository.findAll() } returns listOf(buildPlaylistInfo("p1", syncStatus = PlaylistSyncStatus.PASSIVE, name = "ALL"))
-    every { playlistRepository.replaceAll(any()) } just runs
-    every { outboxPort.enqueue(any()) } just runs
-    every { dashboardRefresh.notifyUserPlaylistMetadata() } just runs
-
-    val result = adapter.updateSyncStatus("p1", PlaylistSyncStatus.ACTIVE)
-
-    assertThat(result.isRight()).isTrue()
-    val savedSlot = slot<List<PlaylistInfo>>()
-    verify { playlistRepository.replaceAll(capture(savedSlot)) }
-    assertThat(savedSlot.captured.find { it.spotifyPlaylistId == "p1" }!!.type).isEqualTo(PlaylistType.ALL)
+    assertThat(savedSlot.captured.find { it.spotifyPlaylistId == "p1" }!!.type).isEqualTo(PlaylistType.UNKNOWN)
   }
 
   @Test

@@ -328,7 +328,6 @@ class PlaylistService(
         val newType = when {
           syncStatus == PlaylistSyncStatus.PASSIVE -> null
           it.type != null -> it.type
-          it.name.equals("all", ignoreCase = true) -> PlaylistType.ALL
           it.name.matches(YEAR_NAME_REGEX) -> PlaylistType.YEAR
           PlaylistType.isHistoryPlaylistName(it.name) -> PlaylistType.HISTORY
           it.name.equals(PlaylistType.SINGULARITY_PLAYLIST_NAME, ignoreCase = true) -> PlaylistType.SINGULARITY
@@ -379,8 +378,6 @@ class PlaylistService(
     return when {
       playlist == null -> PlaylistSyncError.PLAYLIST_NOT_FOUND
       playlist.syncStatus != PlaylistSyncStatus.ACTIVE -> PlaylistSyncError.PLAYLIST_NOT_ACTIVE
-      type == PlaylistType.ALL && playlists.any { it.type == PlaylistType.ALL && it.spotifyPlaylistId != playlistId } ->
-        PlaylistSyncError.PLAYLIST_TYPE_CONFLICT
       type == PlaylistType.SINGULARITY && playlists.any { it.type == PlaylistType.SINGULARITY && it.spotifyPlaylistId != playlistId } ->
         PlaylistSyncError.PLAYLIST_TYPE_CONFLICT
       type == PlaylistType.SINGULARITY_STAGING && playlists.any { it.type == PlaylistType.SINGULARITY_STAGING && it.spotifyPlaylistId != playlistId } ->

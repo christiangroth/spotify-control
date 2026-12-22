@@ -59,7 +59,7 @@ scattered through a central conditional.
 ### Positive Consequences
 
 * Adding a new check is a self-contained new class, not a change to a shared dispatch method.
-* Playlist-type scoping (`ALL`/`YEAR`/`SINGULARITY`) lives with the check that needs it.
+* Playlist-type scoping (`YEAR`/`HISTORY`/`SINGULARITY`) lives with the check that needs it.
 * Not every check needs a `fix()` — reporting-only checks are equally well supported.
 * Automatic re-run after sync means checks stay current without any manual "run checks" step.
 
@@ -91,6 +91,10 @@ The "All" playlist is replaced by a "history-2017" playlist (type `HISTORY`, nam
 holds songs heard before the year playlists. Year playlists are no longer expected to be a subset of a master
 playlist, so the `year-songs-in-all` check (`YearSongsInAllCheckRunner`) was removed without replacement; its
 stored results were deleted once. The history playlist gets the same generic checks as a year playlist.
+
+After the one-time copy of the "All" songs into the history playlist, the playlist type `ALL` (and its
+name detection and uniqueness rule) was removed as well. The mirrored tracks and check results of "All" were
+deleted once; leftover stored `ALL` types were cleared (passive) or set to `UNKNOWN` (active).
 
 ## Links
 
