@@ -35,6 +35,10 @@ data class ViolationRelease(
   val chosen: Boolean,
 )
 
-enum class ReleaseClassification { ALBUM, EP, SINGLE, OTHER, UNKNOWN }
+/**
+ * [DELUXE_ONLY]: a deluxe edition (reissue) of an album that is the only album or EP the song appears on (new material),
+ * so it ranks as the album version of that song.
+ */
+enum class ReleaseClassification { ALBUM, EP, SINGLE, DELUXE_ONLY, OTHER, UNKNOWN }
 
 enum class ReleaseIneligibleReason { LIVE, COMPILATION, REISSUE }
