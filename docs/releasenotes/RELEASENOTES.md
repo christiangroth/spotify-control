@@ -1,3 +1,12 @@
+# 0.141.1 (2026.12.22)
+
+## Bugfixes / Chore
+* Songs in history-2017 released 2018 or later are moved to the year playlist of their release year (without duplicates).
+
+
+
+---
+
 # 0.141.0 (2026.12.22)
 
 ## New Features
