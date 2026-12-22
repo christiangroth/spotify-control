@@ -1,5 +1,6 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
+import de.chrgroth.spotify.control.domain.model.playlist.ViolationRelease
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistCheckPort
 import de.chrgroth.spotify.control.domain.port.`in`.playlist.PlaylistContentPort
 import de.chrgroth.spotify.control.domain.port.out.infra.ResponseTimingPort
@@ -104,7 +105,10 @@ class ApiPlaylistResource(
           "lastCheck" to check.lastCheck.toString(),
           "succeeded" to check.succeeded,
           "fixable" to (checkType in dashboard.fixableCheckIds),
-          "violations" to check.violations.map { mapOf("id" to it.id, "message" to it.message) },
+          "violations" to check.violations.map { violation ->
+            mapOf("id" to violation.id, "message" to violation.message) +
+              violation.releases.takeIf { it.isNotEmpty() }?.let { releases -> mapOf("releases" to releases.map { it.toApi() }) }.orEmpty()
+          },
         )
       },
     ).build()
@@ -139,4 +143,15 @@ class ApiPlaylistResource(
   @RolesAllowed(ApiTokenRoles.WRITE)
   @Produces(MediaType.APPLICATION_JSON)
   fun triggerCheck(@PathParam("checkType") checkType: String): Response = playlistChecks.triggerCheck(checkType)
+
+  private fun ViolationRelease.toApi() = mapOf(
+    "albumId" to albumId,
+    "title" to title,
+    "releaseDate" to releaseDate,
+    "albumType" to albumType,
+    "classification" to classification.name,
+    "ineligibleReason" to ineligibleReason?.name,
+    "current" to current,
+    "chosen" to chosen,
+  )
 }

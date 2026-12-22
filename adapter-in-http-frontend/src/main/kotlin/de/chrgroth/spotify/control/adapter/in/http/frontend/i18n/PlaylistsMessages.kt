@@ -184,4 +184,43 @@ interface PlaylistsMessages {
 
   @Message
   fun checksCancelSelection(): String
+
+  @Message
+  fun checksReleasesSummary(count: String): String
+
+  @Message
+  fun checksReleaseCurrent(): String
+
+  @Message
+  fun checksReleaseChosen(): String
+
+  @Message
+  fun checksReleaseDateUnknown(): String
+
+  @Message
+  fun checksReleaseSpotifyType(type: String): String
+
+  @Message
+  fun checksReleaseClassAlbum(): String
+
+  @Message
+  fun checksReleaseClassEp(): String
+
+  @Message
+  fun checksReleaseClassSingle(): String
+
+  @Message
+  fun checksReleaseClassOther(): String
+
+  @Message
+  fun checksReleaseClassUnknown(): String
+
+  @Message
+  fun checksReleaseIneligibleLive(): String
+
+  @Message
+  fun checksReleaseIneligibleCompilation(): String
+
+  @Message
+  fun checksReleaseIneligibleReissue(): String
 }

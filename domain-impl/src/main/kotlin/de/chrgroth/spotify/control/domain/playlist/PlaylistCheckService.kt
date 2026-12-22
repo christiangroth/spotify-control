@@ -212,10 +212,13 @@ class PlaylistCheckService(
     }
     if (!previous.succeeded && current.succeeded) {
       notification.notifyCheckPassed(current, playlistName)
-    } else if (!previous.succeeded && !current.succeeded && previous.violations != current.violations) {
+    } else if (!previous.succeeded && !current.succeeded && previous.violationKeys() != current.violationKeys()) {
       notification.notifyViolationsChanged(current, playlistName, previousViolationCount = previous.violations.size)
     }
   }
+
+  // Release details are explanatory only: a changed catalog (or details missing on checks stored earlier) must not notify.
+  private fun AppPlaylistCheck.violationKeys() = violations.map { it.id to it.message }
 
   private fun <T> timedCheck(checkId: String, playlistId: String, block: () -> T): T {
     val startNs = System.nanoTime()

@@ -11,6 +11,9 @@ import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.model.playlist.Playlist
 import de.chrgroth.spotify.control.domain.model.playlist.PlaylistTrack
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseClassification
+import de.chrgroth.spotify.control.domain.model.playlist.ReleaseIneligibleReason
+import de.chrgroth.spotify.control.domain.model.playlist.ViolationRelease
 import de.chrgroth.spotify.control.domain.model.user.AccessToken
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
@@ -638,6 +641,102 @@ class TrackFromLatestReleaseCheckRunnerTests {
     )
 
     assertThat(violationsFor(current)).containsExactly("Unknown Artist – Song A (Unknown Album → Unknown Album)")
+  }
+
+  private fun releasesFor(current: AppTrack): List<ViolationRelease> =
+    runner.run(playlistId, buildPlaylist(buildPlaylistTrack(current.id.value, current.albumId?.value)), null, emptyList()).violations.single().releases
+
+  @Test
+  fun `run lists all releases of the song oldest first with classification, reason and markers`() {
+    val current = buildAppTrack("t3", "Song A", "hits")
+    givenCatalog(
+      current,
+      buildAppAlbum("hits", type = "compilation", releaseDate = "2009-11-03", title = "Greatest Hits") to listOf(current),
+      buildAppAlbum("deluxe", releaseDate = "2015-01-01", title = "Debut (Deluxe Edition)") to listOf(buildAppTrack("t4", "Song A", "deluxe")),
+      buildAppAlbum("album", releaseDate = "2000-03-01", title = "Debut") to listOf(buildAppTrack("t2", "Song A", "album")),
+      buildAppAlbum("single", type = "single", releaseDate = "1999-10-01", title = "Song A", totalTracks = 2) to listOf(buildAppTrack("t1", "Song A", "single")),
+      buildAppAlbum("live", releaseDate = "2005", title = "Live at Wacken", releaseDatePrecision = "year") to listOf(buildAppTrack("t5", "Song A", "live")),
+    )
+
+    val releases = releasesFor(current)
+
+    assertThat(releases.map { it.albumId }).containsExactly("single", "album", "live", "hits", "deluxe")
+    assertThat(releases.map { it.classification }).containsExactly(
+      ReleaseClassification.SINGLE, ReleaseClassification.ALBUM, ReleaseClassification.ALBUM, ReleaseClassification.OTHER, ReleaseClassification.ALBUM,
+    )
+    assertThat(releases.map { it.ineligibleReason }).containsExactly(
+      null, null, ReleaseIneligibleReason.LIVE, ReleaseIneligibleReason.COMPILATION, ReleaseIneligibleReason.REISSUE,
+    )
+    assertThat(releases.filter { it.current }.map { it.albumId }).containsExactly("hits")
+    assertThat(releases.filter { it.chosen }.map { it.albumId }).containsExactly("album")
+    assertThat(releases.first()).isEqualTo(
+      ViolationRelease(
+        albumId = "single",
+        title = "Song A",
+        releaseDate = "1999-10-01",
+        albumType = "single",
+        classification = ReleaseClassification.SINGLE,
+        ineligibleReason = null,
+        current = false,
+        chosen = false,
+      ),
+    )
+  }
+
+  @Test
+  fun `run classifies a single release with enough tracks as an EP in the release details`() {
+    val current = buildAppTrack("t1", "Song A", "single")
+    givenCatalog(
+      current,
+      buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A", totalTracks = 1) to listOf(current),
+      buildAppAlbum("ep", type = "single", releaseDate = "2019-06-01", title = "First EP", totalTracks = 5) to listOf(buildAppTrack("t2", "Song A", "ep")),
+    )
+
+    val releases = releasesFor(current)
+
+    assertThat(releases.map { Triple(it.albumId, it.classification, it.albumType) }).containsExactly(
+      Triple("single", ReleaseClassification.SINGLE, "single"),
+      Triple("ep", ReleaseClassification.EP, "single"),
+    )
+    assertThat(releases.map { it.current to it.chosen }).containsExactly(true to false, false to true)
+  }
+
+  @Test
+  fun `run sorts releases without a release date last in the release details`() {
+    val current = buildAppTrack("t2", "Song A", "album-new")
+    givenCatalog(
+      current,
+      buildAppAlbum("undated", releaseDate = null, title = "Undated", type = "compilation") to listOf(buildAppTrack("t3", "Song A", "undated")),
+      buildAppAlbum("album-new", releaseDate = "2021-01-01", title = "New Album") to listOf(current),
+      buildAppAlbum("album-old", releaseDate = "2019-01-01", title = "Old Album") to listOf(buildAppTrack("t1", "Song A", "album-old")),
+    )
+
+    assertThat(releasesFor(current).map { it.albumId }).containsExactly("album-old", "album-new", "undated")
+  }
+
+  @Test
+  fun `run lists the current release as unknown when its album is not in the catalog`() {
+    val current = buildAppTrack("t9", "Song A", "foreign").copy(albumName = "Other Artist Hits")
+    givenCatalog(
+      current,
+      buildAppAlbum("album", releaseDate = "2020-01-01", title = "Debut") to listOf(buildAppTrack("t2", "Song A", "album")),
+    )
+
+    val releases = releasesFor(current)
+
+    assertThat(releases.map { it.albumId }).containsExactly("album", "foreign")
+    assertThat(releases.last()).isEqualTo(
+      ViolationRelease(
+        albumId = "foreign",
+        title = "Other Artist Hits",
+        releaseDate = null,
+        albumType = null,
+        classification = ReleaseClassification.UNKNOWN,
+        ineligibleReason = null,
+        current = true,
+        chosen = false,
+      ),
+    )
   }
 
   @Test
