@@ -5,8 +5,6 @@ import de.chrgroth.spotify.control.domain.model.playback.aggregation.PlaybackAgg
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncTimelineEntry
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncTimelinePage
 import de.chrgroth.spotify.control.domain.model.catalog.FollowedArtistsOverview
 import de.chrgroth.spotify.control.domain.model.catalog.TrackBrowseItem
 import de.chrgroth.spotify.control.domain.model.infra.ConfigurationStats
@@ -92,12 +90,6 @@ object Templates {
 
   @JvmStatic
   external fun `catalog-shallow-artists`(artists: List<ArtistBrowseItem>, truncated: Boolean): TemplateInstance
-
-  @JvmStatic
-  external fun `catalog-sync`(page: CatalogSyncTimelinePage, entries: List<CatalogSyncTimelineEntry>): TemplateInstance
-
-  @JvmStatic
-  external fun `catalog-sync$snippet_rows`(entries: List<CatalogSyncTimelineEntry>): TemplateInstance
 
   @JvmStatic
   external fun config(

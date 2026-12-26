@@ -70,9 +70,6 @@ interface AppMessages {
   fun layoutNavHealthLabel(): String
 
   @Message
-  fun layoutNavCatalogSyncLabel(): String
-
-  @Message
   fun layoutNavOutboxLabel(): String
 
   @Message

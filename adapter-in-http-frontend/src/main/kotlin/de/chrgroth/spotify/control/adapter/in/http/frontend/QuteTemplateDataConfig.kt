@@ -4,8 +4,6 @@ import de.chrgroth.spotify.control.domain.model.DashboardStats
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncTimelineEntry
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncTimelinePage
 import de.chrgroth.spotify.control.domain.model.catalog.FollowedArtistItem
 import de.chrgroth.spotify.control.domain.model.catalog.FollowedArtistsOverview
 import de.chrgroth.spotify.control.domain.model.catalog.TrackBrowseItem
@@ -88,8 +86,6 @@ import kotlinx.datetime.LocalDate
 @TemplateData(target = MongoViewerField::class)
 @TemplateData(target = PlaybackEventViewerResult::class)
 @TemplateData(target = PlaybackEventEntry::class)
-@TemplateData(target = CatalogSyncTimelinePage::class)
-@TemplateData(target = CatalogSyncTimelineEntry::class)
 @TemplateData(target = CronjobStats::class)
 @TemplateData(target = OutboxPartitionStats::class)
 @TemplateData(target = OutboxEventTypeCount::class)
