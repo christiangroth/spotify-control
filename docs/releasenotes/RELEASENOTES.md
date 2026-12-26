@@ -1,3 +1,12 @@
+# 0.144.1 (2026.12.26)
+
+## Bugfixes / Chore
+* Removed the sync trigger info buttons from the catalog and the sync timeline and sync trigger endpoints from the API.
+
+
+
+---
+
 # 0.144.0 (2026.12.26)
 
 ## New Features
