@@ -1,3 +1,12 @@
+# 0.143.2 (2026.12.26)
+
+## Bugfixes / Chore
+* The stats page and stats API now show the current, not yet aggregated week, month, quarter and year instead of nothing.
+
+
+
+---
+
 # 0.143.1 (2026.12.26)
 
 ## Bugfixes / Chore
