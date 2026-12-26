@@ -95,6 +95,15 @@ class PlaybackAggregationService(
   override fun findByPeriods(periods: List<Pair<AggregationPeriodType, LocalDate>>, topEntriesLimit: Int) =
     aggregationRepository.findByPeriods(periods, topEntriesLimit)
 
+  override fun aggregateWeekFromDays(weekStart: LocalDate): PlaybackAggregation {
+    val dailyAggregations = aggregationRepository.findByTypeAndPeriodRange(
+      AggregationPeriodType.DAY,
+      weekStart,
+      weekStart.plusKDays(DAYS_IN_WEEK),
+    )
+    return buildFromDailyAggregations(AggregationPeriodType.WEEK, weekStart, dailyAggregations)
+  }
+
   override fun rebuildAllAggregations() {
     val oldestInstant = appPlaybackRepository.findOldestPlayedAt()
     if (oldestInstant == null) {
@@ -296,9 +305,17 @@ class PlaybackAggregationService(
 
   private fun aggregateFromDailyAggregations(type: AggregationPeriodType, from: LocalDate, to: LocalDate) {
     val dailyAggregations = aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, from, to)
+    val aggregation = buildFromDailyAggregations(type, from, dailyAggregations)
+    aggregationRepository.save(aggregation)
+  }
+
+  private fun buildFromDailyAggregations(
+    type: AggregationPeriodType,
+    from: LocalDate,
+    dailyAggregations: List<PlaybackAggregation>,
+  ): PlaybackAggregation {
     if (dailyAggregations.isEmpty()) {
-      aggregationRepository.save(emptyAggregation(type, from))
-      return
+      return emptyAggregation(type, from)
     }
 
     val mergedArtistEntries = mergeRankEntries(dailyAggregations.flatMap { it.artistEntries })
@@ -313,7 +330,7 @@ class PlaybackAggregationService(
     // (StatsResource), never merged further, so only the top entries need to be persisted. Without this, merging
     // a full year of daily entries can produce documents with one rank entry per distinct track/artist/album ever
     // played in that period, which made a single findByUserAndPeriod lookup of such a document slow.
-    val aggregation = PlaybackAggregation(
+    return PlaybackAggregation(
       type = type,
       periodStart = from,
       totalPlaybackSeconds = dailyAggregations.sumOf { it.totalPlaybackSeconds },
@@ -326,7 +343,6 @@ class PlaybackAggregationService(
       trackEntries = mergedTrackEntries.take(STORED_ENTRIES_LIMIT),
       activityEntries = mergedActivityEntries,
     )
-    aggregationRepository.save(aggregation)
   }
 
   private fun buildRankings(

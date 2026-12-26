@@ -1,6 +1,5 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
-import de.chrgroth.spotify.control.domain.model.playback.aggregation.AggregationPeriodType
 import de.chrgroth.spotify.control.domain.port.`in`.infra.DashboardPort
 import de.chrgroth.spotify.control.domain.port.`in`.playback.PlaybackAggregationPort
 import de.chrgroth.spotify.control.domain.port.`in`.user.UserProfilePort
@@ -38,7 +37,9 @@ class DashboardResource(
     val monday = java.time.LocalDate.now(ZoneOffset.UTC).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weekStart = LocalDate(monday.year, monday.monthValue, monday.dayOfMonth)
     val weekly = details.detail("dashboard.view.week-aggregation") {
-      playbackAggregationPort.findByPeriods(listOf(AggregationPeriodType.WEEK to weekStart), 1)[AggregationPeriodType.WEEK to weekStart]
+      // Weekly aggregation documents are only generated on Mondays for the previous completed week,
+      // so derive the running week on the fly from its daily aggregations.
+      playbackAggregationPort.aggregateWeekFromDays(weekStart)
     }
     Templates.dashboard(displayName, stats, weekly)
   }

@@ -82,18 +82,6 @@ interface AppMessages {
   fun layoutNavLogsUiLabel(): String
 
   @Message
-  fun layoutNavGrafanaOverviewLabel(): String
-
-  @Message
-  fun layoutNavGrafanaLogsLabel(): String
-
-  @Message
-  fun layoutNavGrafanaTechnicalLabel(): String
-
-  @Message
-  fun layoutNavGrafanaDomainLabel(): String
-
-  @Message
   fun layoutNavMongodbViewerLabel(): String
 
   @Message
@@ -123,6 +111,9 @@ interface AppMessages {
 
   @Message
   fun layoutLanguageToggleLabel(): String
+
+  @Message
+  fun layoutLoadingLabel(): String
 
   // login page
   @Message

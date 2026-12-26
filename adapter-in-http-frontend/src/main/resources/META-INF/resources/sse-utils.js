@@ -70,6 +70,9 @@ function patchUpdate(elementId, url, callback) {
 function connectSse(url, onMessage, onOpen) {
     var source;
     function connect() {
+        if (source && source.readyState !== EventSource.CLOSED) {
+            return;
+        }
         source = new EventSource(url);
         source.onopen = function () {
             if (onOpen) onOpen();
@@ -80,8 +83,13 @@ function connectSse(url, onMessage, onOpen) {
         };
     }
     connect();
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && (!source || source.readyState === EventSource.CLOSED)) {
+            connect();
+        }
+    });
     setInterval(function () {
-        if (!source || source.readyState === EventSource.CLOSED) {
+        if (!document.hidden && (!source || source.readyState === EventSource.CLOSED)) {
             connect();
         }
     }, 60000);

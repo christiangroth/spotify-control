@@ -453,19 +453,83 @@ class PlaybackAggregationServiceTests {
     verify { appPlaybackRepository.findOldestPlayedAt() }
   }
 
+  @Test
+  fun `aggregateWeekFromDays merges daily aggregations without persisting`() {
+    val weekStart = LocalDate(2026, 12, 21)
+    val day1 = dayAggregation(
+      periodStart = weekStart,
+      artistEntries = listOf(AggregationRankEntry("artist-1", "Artist One", 120L), AggregationRankEntry("artist-2", "Artist Two", 60L)),
+      trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 120L), AggregationRankEntry("track-2", "Track Two", 60L)),
+    )
+    val day2 = dayAggregation(
+      periodStart = LocalDate(2026, 12, 26),
+      artistEntries = listOf(AggregationRankEntry("artist-1", "Artist One", 180L), AggregationRankEntry("artist-3", "Artist Three", 120L)),
+      trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 180L), AggregationRankEntry("track-3", "Track Three", 120L)),
+    )
+    every {
+      aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, LocalDate(2026, 12, 27))
+    } returns listOf(day1, day2)
+
+    val result = service.aggregateWeekFromDays(weekStart)
+
+    assertThat(result.type).isEqualTo(AggregationPeriodType.WEEK)
+    assertThat(result.periodStart).isEqualTo(weekStart)
+    assertThat(result.totalPlaybackSeconds).isEqualTo(day1.totalPlaybackSeconds + day2.totalPlaybackSeconds)
+    assertThat(result.distinctArtistCount).isEqualTo(3)
+    assertThat(result.distinctTrackCount).isEqualTo(3)
+    verify(exactly = 0) { aggregationRepository.save(any()) }
+    verify(exactly = 0) { digestNotification.notifyWeeklyDigest(any()) }
+  }
+
+  @Test
+  fun `aggregateWeekFromDays queries across year boundary`() {
+    val weekStart = LocalDate(2026, 12, 28)
+    val weekEnd = LocalDate(2027, 1, 3)
+    every {
+      aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, weekEnd)
+    } returns listOf(
+      dayAggregation(LocalDate(2026, 12, 31), trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 180L))),
+      dayAggregation(LocalDate(2027, 1, 1), trackEntries = listOf(AggregationRankEntry("track-2", "Track Two", 120L))),
+    )
+
+    val result = service.aggregateWeekFromDays(weekStart)
+
+    assertThat(result.periodStart).isEqualTo(weekStart)
+    assertThat(result.totalPlaybackSeconds).isEqualTo(300L)
+    assertThat(result.distinctTrackCount).isEqualTo(2)
+    verify(exactly = 1) { aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, weekEnd) }
+  }
+
+  @Test
+  fun `aggregateWeekFromDays returns empty aggregation when no daily data exists`() {
+    val weekStart = LocalDate(2026, 12, 21)
+    every {
+      aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, LocalDate(2026, 12, 27))
+    } returns emptyList()
+
+    val result = service.aggregateWeekFromDays(weekStart)
+
+    assertThat(result.type).isEqualTo(AggregationPeriodType.WEEK)
+    assertThat(result.periodStart).isEqualTo(weekStart)
+    assertThat(result.totalPlaybackSeconds).isEqualTo(0L)
+    assertThat(result.distinctArtistCount).isEqualTo(0)
+    assertThat(result.distinctTrackCount).isEqualTo(0)
+  }
+
   private fun dayAggregation(
     periodStart: LocalDate,
     albumEntries: List<AggregationRankEntry> = emptyList(),
     trackEntries: List<AggregationRankEntry> = emptyList(),
+    artistEntries: List<AggregationRankEntry> = emptyList(),
   ) = PlaybackAggregation(
     type = AggregationPeriodType.DAY,
     periodStart = periodStart,
-    totalPlaybackSeconds = albumEntries.sumOf { it.totalSeconds } + trackEntries.sumOf { it.totalSeconds },
-    eventCount = (albumEntries.size + trackEntries.size).toLong(),
-    distinctArtistCount = 0,
+    totalPlaybackSeconds = artistEntries.sumOf { it.totalSeconds } + albumEntries.sumOf { it.totalSeconds } + trackEntries.sumOf { it.totalSeconds },
+    eventCount = (artistEntries.size + albumEntries.size + trackEntries.size).toLong(),
+    distinctArtistCount = artistEntries.size,
     distinctTrackCount = trackEntries.size,
     distinctAlbumCount = albumEntries.size,
-    artistEntries = emptyList(),
+    artistEntries = artistEntries,
     albumEntries = albumEntries,
     trackEntries = trackEntries,
     activityEntries = emptyList(),
