@@ -39,12 +39,11 @@ class SpotifyPlaylistAdapterTests {
   )
 
   @Test
-  fun `replacePlaylistTracks refreshes access token before every request`() {
+  fun `replacePlaylistTracks uses initial token for first request and refreshes before every subsequent request`() {
     val tokensUsed = mutableListOf<String>()
     every { spotifyAccessToken.getValidAccessToken() } returnsMany listOf(
-      AccessToken("token-1"),
-      AccessToken("token-2"),
-      AccessToken("token-3"),
+      AccessToken("refreshed-1"),
+      AccessToken("refreshed-2"),
     )
     every { apiClient.getPlaylistItems(playlistId, any(), any()) } answers {
       tokensUsed += SpotifyApiAuthContext.get()
@@ -59,51 +58,45 @@ class SpotifyPlaylistAdapterTests {
       "{\"snapshot_id\":\"s2\"}"
     }
 
-    val result = adapter.replacePlaylistTracks(AccessToken("stale-token"), playlistId, mapOf("old" to "new"))
+    val result = adapter.replacePlaylistTracks(AccessToken("initial-token"), playlistId, mapOf("old" to "new"))
 
     assertThat(result.isRight()).isTrue()
-    assertThat(tokensUsed).containsExactly("Bearer token-1", "Bearer token-2", "Bearer token-3")
-    verify(exactly = 3) { spotifyAccessToken.getValidAccessToken() }
+    assertThat(tokensUsed).containsExactly("Bearer initial-token", "Bearer refreshed-1", "Bearer refreshed-2")
+    verify(exactly = 2) { spotifyAccessToken.getValidAccessToken() }
     assertThatThrownBy { SpotifyApiAuthContext.get() }.isInstanceOf(IllegalStateException::class.java)
   }
 
   @Test
-  fun `addPlaylistTracks refreshes access token before every batch`() {
+  fun `addPlaylistTracks refreshes access token before subsequent batches`() {
     val tokensUsed = mutableListOf<String>()
-    every { spotifyAccessToken.getValidAccessToken() } returnsMany listOf(
-      AccessToken("token-1"),
-      AccessToken("token-2"),
-    )
+    every { spotifyAccessToken.getValidAccessToken() } returns AccessToken("refreshed-token")
     every { apiClient.addPlaylistItems(playlistId, any()) } answers {
       tokensUsed += SpotifyApiAuthContext.get()
       "{\"snapshot_id\":\"s1\"}"
     }
 
     val trackIds = (1..101).map { "t$it" }
-    val result = adapter.addPlaylistTracks(AccessToken("stale-token"), playlistId, trackIds)
+    val result = adapter.addPlaylistTracks(AccessToken("initial-token"), playlistId, trackIds)
 
     assertThat(result.isRight()).isTrue()
-    assertThat(tokensUsed).containsExactly("Bearer token-1", "Bearer token-2")
-    verify(exactly = 2) { spotifyAccessToken.getValidAccessToken() }
+    assertThat(tokensUsed).containsExactly("Bearer initial-token", "Bearer refreshed-token")
+    verify(exactly = 1) { spotifyAccessToken.getValidAccessToken() }
   }
 
   @Test
-  fun `removePlaylistTracks refreshes access token before every batch`() {
+  fun `removePlaylistTracks refreshes access token before subsequent batches`() {
     val tokensUsed = mutableListOf<String>()
-    every { spotifyAccessToken.getValidAccessToken() } returnsMany listOf(
-      AccessToken("token-1"),
-      AccessToken("token-2"),
-    )
+    every { spotifyAccessToken.getValidAccessToken() } returns AccessToken("refreshed-token")
     every { apiClient.removePlaylistItems(playlistId, any()) } answers {
       tokensUsed += SpotifyApiAuthContext.get()
       "{\"snapshot_id\":\"s1\"}"
     }
 
     val trackIds = (1..101).map { "t$it" }
-    val result = adapter.removePlaylistTracks(AccessToken("stale-token"), playlistId, trackIds)
+    val result = adapter.removePlaylistTracks(AccessToken("initial-token"), playlistId, trackIds)
 
     assertThat(result.isRight()).isTrue()
-    assertThat(tokensUsed).containsExactly("Bearer token-1", "Bearer token-2")
-    verify(exactly = 2) { spotifyAccessToken.getValidAccessToken() }
+    assertThat(tokensUsed).containsExactly("Bearer initial-token", "Bearer refreshed-token")
+    verify(exactly = 1) { spotifyAccessToken.getValidAccessToken() }
   }
 }
