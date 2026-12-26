@@ -4,7 +4,7 @@ import io.quarkus.qute.i18n.Message
 import io.quarkus.qute.i18n.MessageBundle
 
 /**
- * UI strings for the catalog domain pages: `catalog.html`, `catalog-sync.html`, `catalog-artists-settings.html` and `catalog-shallow-artists.html`.
+ * UI strings for the catalog domain pages: `catalog.html`, `catalog-artists-settings.html` and `catalog-shallow-artists.html`.
  */
 @MessageBundle("catalog")
 interface CatalogMessages {
@@ -190,34 +190,6 @@ interface CatalogMessages {
 
   @Message
   fun catalogSetSyncSuccessMessage(): String
-
-  // catalog-sync.html
-  @Message
-  fun catalogSyncTitle(): String
-
-  @Message
-  fun catalogSyncDescription(): String
-
-  @Message
-  fun catalogSyncTableTypeHeader(): String
-
-  @Message
-  fun catalogSyncTableSyncedAtHeader(): String
-
-  @Message
-  fun catalogSyncBadgeArtistLabel(): String
-
-  @Message
-  fun catalogSyncBadgeAlbumLabel(): String
-
-  @Message
-  fun catalogEmptyValuePlaceholder(): String
-
-  @Message
-  fun catalogSyncEmptyState(): String
-
-  @Message
-  fun catalogSyncLoadMoreButton(): String
 
   // catalog-artists-settings.html
   @Message
