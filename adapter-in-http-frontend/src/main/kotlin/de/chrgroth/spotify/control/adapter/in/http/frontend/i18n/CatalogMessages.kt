@@ -131,12 +131,6 @@ interface CatalogMessages {
   @Message("Show sync trigger for {name}")
   fun catalogSyncTriggerForArtistAriaLabel(name: String): String
 
-  @Message
-  fun catalogSyncTriggerForPrefix(): String
-
-  @Message
-  fun catalogAlbumFallbackName(): String
-
   @Message("Re-sync {name}")
   fun catalogResyncArtistAriaLabel(name: String): String
 
@@ -172,15 +166,6 @@ interface CatalogMessages {
 
   @Message
   fun catalogWipeErrorPrefix(): String
-
-  @Message
-  fun catalogSyncTraceLoadingLabel(): String
-
-  @Message
-  fun catalogSyncTraceLoadFailed(): String
-
-  @Message
-  fun catalogSyncTraceNotAvailable(): String
 
   @Message
   fun catalogArtistResyncSuccessMessage(): String

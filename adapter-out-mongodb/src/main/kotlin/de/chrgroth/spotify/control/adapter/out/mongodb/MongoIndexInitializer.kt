@@ -73,10 +73,6 @@ class MongoIndexInitializer(
 
   private fun ensureCatalogCollectionIndexes() {
     appArtistDocumentRepository.mongoCollection().createIndex(
-      Document(AppArtistRepositoryAdapter.LAST_SYNC_FIELD, -1),
-      IndexOptions().name("app_artist_lastSync_-1"),
-    )
-    appArtistDocumentRepository.mongoCollection().createIndex(
       Document(AppArtistRepositoryAdapter.ARTIST_NAME_FIELD, 1),
       IndexOptions().name("app_artist_artistName_1"),
     )
@@ -87,10 +83,6 @@ class MongoIndexInitializer(
     appAlbumDocumentRepository.mongoCollection().createIndex(
       Document(AppAlbumRepositoryAdapter.ARTIST_ID_FIELD, 1),
       IndexOptions().name("app_album_artistId_1"),
-    )
-    appAlbumDocumentRepository.mongoCollection().createIndex(
-      Document(AppAlbumRepositoryAdapter.LAST_SYNC_FIELD, -1),
-      IndexOptions().name("app_album_lastSync_-1"),
     )
     appAlbumDocumentRepository.mongoCollection().createIndex(
       Document(AppAlbumRepositoryAdapter.TITLE_FIELD, 1),
@@ -106,6 +98,9 @@ class MongoIndexInitializer(
     )
     // Covered index of the removed findAlbumIdsByTrackIds query is no longer needed; drop it from existing deployments.
     runCatching { appTrackDocumentRepository.mongoCollection().dropIndex("app_track_id_1_albumId_1") }
+    // lastSync indexes only served the removed catalog sync timeline; drop them from existing deployments.
+    runCatching { appArtistDocumentRepository.mongoCollection().dropIndex("app_artist_lastSync_-1") }
+    runCatching { appAlbumDocumentRepository.mongoCollection().dropIndex("app_album_lastSync_-1") }
   }
 
   private fun ensurePlaylistCollectionIndexes() {

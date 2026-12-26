@@ -4,24 +4,19 @@ import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.SyncCause
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTrace
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTraceEntityType
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
-import de.chrgroth.spotify.control.domain.port.out.catalog.SyncTraceRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.infra.OutboxPort
 import jakarta.enterprise.context.ApplicationScoped
-import kotlin.time.Clock
 
 @ApplicationScoped
 class SyncController(
   private val appTrackRepository: AppTrackRepositoryPort,
   private val appArtistRepository: AppArtistRepositoryPort,
   private val appAlbumRepository: AppAlbumRepositoryPort,
-  private val syncTraceRepository: SyncTraceRepositoryPort,
   private val outboxPort: OutboxPort,
 ) {
   /**
@@ -51,9 +46,7 @@ class SyncController(
     if (albumCauses.isEmpty()) return
     // Albums already in the catalog either have their tracks synced already or have a SyncAlbumDetails pending.
     val existingAlbumIds = appAlbumRepository.findByAlbumIds(albumCauses.keys.map { AlbumId(it) }.toSet()).map { it.id.value }.toSet()
-    val now = Clock.System.now()
     albumCauses.filterKeys { it !in existingAlbumIds }.forEach { (albumId, cause) ->
-      syncTraceRepository.upsert(SyncTrace(SyncTraceEntityType.ALBUM, albumId, cause, now))
       outboxPort.enqueue(DomainOutboxEvent.SyncAlbumDetails(albumId))
     }
   }
@@ -74,10 +67,8 @@ class SyncController(
     val existingArtists = appArtistRepository.findByArtistIds(artistCauses.keys.map { ArtistId(it) }.toSet()).associate { it.id.value to it.syncStatus }
     val newArtistIds = artistCauses.keys.filter { it !in existingArtists }
     if (newArtistIds.isEmpty()) return existingArtists
-    val now = Clock.System.now()
     newArtistIds.forEach { artistId ->
       val cause = artistCauses.getValue(artistId)
-      syncTraceRepository.upsert(SyncTrace(SyncTraceEntityType.ARTIST, artistId, cause, now))
       outboxPort.enqueue(DomainOutboxEvent.SyncArtistDetails(artistId, fromPlaylist = cause is SyncCause.Playlist))
     }
     return existingArtists

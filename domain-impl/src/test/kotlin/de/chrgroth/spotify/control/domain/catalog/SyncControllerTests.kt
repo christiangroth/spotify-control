@@ -12,7 +12,6 @@ import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
-import de.chrgroth.spotify.control.domain.port.out.catalog.SyncTraceRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.infra.OutboxPort
 import io.mockk.every
 import io.mockk.mockk
@@ -25,14 +24,12 @@ class SyncControllerTests {
   private val appTrackRepository: AppTrackRepositoryPort = mockk(relaxed = true)
   private val appArtistRepository: AppArtistRepositoryPort = mockk(relaxed = true)
   private val appAlbumRepository: AppAlbumRepositoryPort = mockk(relaxed = true)
-  private val syncTraceRepository: SyncTraceRepositoryPort = mockk(relaxed = true)
   private val outboxPort: OutboxPort = mockk(relaxed = true)
 
   private val controller = SyncController(
     appTrackRepository,
     appArtistRepository,
     appAlbumRepository,
-    syncTraceRepository,
     outboxPort,
   )
 

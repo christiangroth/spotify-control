@@ -2,7 +2,6 @@ package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistBrowseItem
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTraceDisplay
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogBrowserPort
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogPort
 import de.chrgroth.spotify.control.domain.port.out.infra.ResponseTimingPort
@@ -19,7 +18,7 @@ import jakarta.ws.rs.core.MediaType
 import jakarta.ws.rs.core.Response
 
 /**
- * Token API (see [ApiTokenAuthMechanism]): catalog browsing, sync traces and the sync timeline as JSON, plus
+ * Token API (see [ApiTokenAuthMechanism]): catalog browsing as JSON, plus
  * enqueueing artist syncs.
  */
 @Path("/api/v1/catalog")
@@ -82,53 +81,6 @@ class ApiCatalogResource(
     ).build()
   }
 
-  @GET
-  @Path("/artists/{artistId}/sync-trace")
-  @RolesAllowed(ApiTokenRoles.READ)
-  @Produces(MediaType.APPLICATION_JSON)
-  fun artistSyncTrace(@PathParam("artistId") artistId: String): Response = httpResponseMetrics.timed("rest.api.catalog.artist-sync-trace") {
-    catalogBrowser.getArtistSyncTrace(artistId).toResponse()
-  }
-
-  @GET
-  @Path("/albums/{albumId}/sync-trace")
-  @RolesAllowed(ApiTokenRoles.READ)
-  @Produces(MediaType.APPLICATION_JSON)
-  fun albumSyncTrace(@PathParam("albumId") albumId: String): Response = httpResponseMetrics.timed("rest.api.catalog.album-sync-trace") {
-    catalogBrowser.getAlbumSyncTrace(albumId).toResponse()
-  }
-
-  @GET
-  @Path("/sync-timeline")
-  @RolesAllowed(ApiTokenRoles.READ)
-  @Produces(MediaType.APPLICATION_JSON)
-  fun syncTimeline(
-    @QueryParam("artistOffset") @DefaultValue("0") artistOffset: Int,
-    @QueryParam("albumOffset") @DefaultValue("0") albumOffset: Int,
-    @QueryParam("limit") @DefaultValue("50") limit: Int,
-  ): Response = httpResponseMetrics.timed("rest.api.catalog.sync-timeline") {
-    val page = catalogBrowser.getSyncTimeline(artistOffset.coerceAtLeast(0), albumOffset.coerceAtLeast(0), limit.coerceIn(1, MAX_TIMELINE_LIMIT))
-    Response.ok(
-      mapOf(
-        "entries" to page.entries.map {
-          mapOf(
-            "entityType" to it.entityType.name,
-            "syncedAt" to it.syncedAt.toString(),
-            "artistId" to it.artistId,
-            "artistName" to it.artistName,
-            "albumCount" to it.albumCount,
-            "albumId" to it.albumId,
-            "albumName" to it.albumName,
-            "trackCount" to it.trackCount,
-          )
-        },
-        "nextArtistOffset" to page.nextArtistOffset,
-        "nextAlbumOffset" to page.nextAlbumOffset,
-        "hasMore" to page.hasMore,
-      ),
-    ).build()
-  }
-
   @POST
   @Path("/artists/{artistId}/resync")
   @RolesAllowed(ApiTokenRoles.WRITE)
@@ -160,15 +112,4 @@ class ApiCatalogResource(
     "trackCount" to trackCount,
     "durationMs" to durationMs,
   )
-
-  private fun SyncTraceDisplay?.toResponse(): Response =
-    if (this == null) {
-      Response.status(Response.Status.NOT_FOUND).entity(mapOf("error" to "No sync trace recorded")).build()
-    } else {
-      Response.ok(mapOf("description" to description, "triggeredAt" to triggeredAt.toString())).build()
-    }
-
-  companion object {
-    private const val MAX_TIMELINE_LIMIT = 200
-  }
 }

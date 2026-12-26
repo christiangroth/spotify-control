@@ -4,7 +4,6 @@ import com.mongodb.client.model.Accumulators
 import com.mongodb.client.model.Aggregates
 import com.mongodb.client.model.BulkWriteOptions
 import com.mongodb.client.model.Filters
-import com.mongodb.client.model.Sorts
 import com.mongodb.client.model.UpdateOneModel
 import com.mongodb.client.model.UpdateOptions
 import com.mongodb.client.model.Updates
@@ -135,17 +134,6 @@ class AppAlbumRepositoryAdapter(
       appAlbumDocumentRepository.mongoCollection().countDocuments(filter)
     }
   }
-
-  override fun findRecentlySynced(offset: Int, limit: Int): List<AppAlbum> =
-    mongoQueryMetrics.timed("app_album.findRecentlySynced") {
-      appAlbumDocumentRepository.mongoCollection()
-        .find()
-        .sort(Sorts.descending(LAST_SYNC_FIELD))
-        .skip(offset)
-        .limit(limit)
-        .toList()
-        .map { it.toDomain() }
-    }
 
   override fun deleteByArtistId(artistId: ArtistId) {
     mongoQueryMetrics.timed("app_album.deleteByArtistId") {
