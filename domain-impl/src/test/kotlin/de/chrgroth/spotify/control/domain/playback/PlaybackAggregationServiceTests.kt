@@ -454,7 +454,8 @@ class PlaybackAggregationServiceTests {
   }
 
   @Test
-  fun `aggregateWeekFromDays merges daily aggregations without persisting`() {
+  fun `findByPeriods derives running week from daily aggregations without persisting`() {
+    val today = LocalDate(2026, 12, 26)
     val weekStart = LocalDate(2026, 12, 21)
     val day1 = dayAggregation(
       periodStart = weekStart,
@@ -462,29 +463,34 @@ class PlaybackAggregationServiceTests {
       trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 120L), AggregationRankEntry("track-2", "Track Two", 60L)),
     )
     val day2 = dayAggregation(
-      periodStart = LocalDate(2026, 12, 26),
+      periodStart = today,
       artistEntries = listOf(AggregationRankEntry("artist-1", "Artist One", 180L), AggregationRankEntry("artist-3", "Artist Three", 120L)),
       trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 180L), AggregationRankEntry("track-3", "Track Three", 120L)),
     )
+    every { aggregationRepository.findByPeriods(any(), any()) } returns emptyMap()
     every {
       aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, LocalDate(2026, 12, 27))
     } returns listOf(day1, day2)
 
-    val result = service.aggregateWeekFromDays(weekStart)
+    val result = service.findByPeriods(listOf(AggregationPeriodType.WEEK to weekStart), 2, today)[AggregationPeriodType.WEEK to weekStart]
 
-    assertThat(result.type).isEqualTo(AggregationPeriodType.WEEK)
+    assertThat(result).isNotNull
+    assertThat(result!!.type).isEqualTo(AggregationPeriodType.WEEK)
     assertThat(result.periodStart).isEqualTo(weekStart)
     assertThat(result.totalPlaybackSeconds).isEqualTo(day1.totalPlaybackSeconds + day2.totalPlaybackSeconds)
     assertThat(result.distinctArtistCount).isEqualTo(3)
     assertThat(result.distinctTrackCount).isEqualTo(3)
+    assertThat(result.trackEntries.map { it.id }).containsExactly("track-1", "track-3")
     verify(exactly = 0) { aggregationRepository.save(any()) }
     verify(exactly = 0) { digestNotification.notifyWeeklyDigest(any()) }
   }
 
   @Test
-  fun `aggregateWeekFromDays queries across year boundary`() {
+  fun `findByPeriods derives running week across year boundary`() {
+    val today = LocalDate(2027, 1, 1)
     val weekStart = LocalDate(2026, 12, 28)
     val weekEnd = LocalDate(2027, 1, 3)
+    every { aggregationRepository.findByPeriods(any(), any()) } returns emptyMap()
     every {
       aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, weekEnd)
     } returns listOf(
@@ -492,28 +498,79 @@ class PlaybackAggregationServiceTests {
       dayAggregation(LocalDate(2027, 1, 1), trackEntries = listOf(AggregationRankEntry("track-2", "Track Two", 120L))),
     )
 
-    val result = service.aggregateWeekFromDays(weekStart)
+    val result = service.findByPeriods(listOf(AggregationPeriodType.WEEK to weekStart), 5, today)[AggregationPeriodType.WEEK to weekStart]
 
-    assertThat(result.periodStart).isEqualTo(weekStart)
+    assertThat(result!!.periodStart).isEqualTo(weekStart)
     assertThat(result.totalPlaybackSeconds).isEqualTo(300L)
     assertThat(result.distinctTrackCount).isEqualTo(2)
     verify(exactly = 1) { aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, weekEnd) }
   }
 
   @Test
-  fun `aggregateWeekFromDays returns empty aggregation when no daily data exists`() {
+  fun `findByPeriods derives running month quarter and year from a single daily range query`() {
+    val today = LocalDate(2026, 12, 26)
     val weekStart = LocalDate(2026, 12, 21)
+    val monthStart = LocalDate(2026, 12, 1)
+    val quarterStart = LocalDate(2026, 10, 1)
+    val yearStart = LocalDate(2026, 1, 1)
+    val periods = listOf(
+      AggregationPeriodType.WEEK to weekStart,
+      AggregationPeriodType.MONTH to monthStart,
+      AggregationPeriodType.QUARTER to quarterStart,
+      AggregationPeriodType.YEAR to yearStart,
+    )
+    every { aggregationRepository.findByPeriods(periods, 5) } returns emptyMap()
     every {
-      aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, weekStart, LocalDate(2026, 12, 27))
-    } returns emptyList()
+      aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, yearStart, LocalDate(2026, 12, 31))
+    } returns listOf(
+      dayAggregation(LocalDate(2026, 3, 10), trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 100L))),
+      dayAggregation(LocalDate(2026, 11, 5), trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 200L))),
+      dayAggregation(LocalDate(2026, 12, 2), trackEntries = listOf(AggregationRankEntry("track-2", "Track Two", 300L))),
+      dayAggregation(LocalDate(2026, 12, 22), trackEntries = listOf(AggregationRankEntry("track-3", "Track Three", 400L))),
+    )
 
-    val result = service.aggregateWeekFromDays(weekStart)
+    val result = service.findByPeriods(periods, 5, today)
 
-    assertThat(result.type).isEqualTo(AggregationPeriodType.WEEK)
-    assertThat(result.periodStart).isEqualTo(weekStart)
-    assertThat(result.totalPlaybackSeconds).isEqualTo(0L)
-    assertThat(result.distinctArtistCount).isEqualTo(0)
-    assertThat(result.distinctTrackCount).isEqualTo(0)
+    assertThat(result[AggregationPeriodType.WEEK to weekStart]!!.totalPlaybackSeconds).isEqualTo(400L)
+    assertThat(result[AggregationPeriodType.MONTH to monthStart]!!.totalPlaybackSeconds).isEqualTo(700L)
+    assertThat(result[AggregationPeriodType.QUARTER to quarterStart]!!.totalPlaybackSeconds).isEqualTo(900L)
+    assertThat(result[AggregationPeriodType.YEAR to yearStart]!!.totalPlaybackSeconds).isEqualTo(1000L)
+    assertThat(result[AggregationPeriodType.YEAR to yearStart]!!.distinctTrackCount).isEqualTo(3)
+    verify(exactly = 1) { aggregationRepository.findByTypeAndPeriodRange(any(), any(), any()) }
+    verify(exactly = 0) { aggregationRepository.save(any()) }
+  }
+
+  @Test
+  fun `findByPeriods derives just ended month on the first day before the scheduled aggregation ran`() {
+    val today = LocalDate(2027, 1, 1)
+    val monthStart = LocalDate(2026, 12, 1)
+    every { aggregationRepository.findByPeriods(any(), any()) } returns emptyMap()
+    every {
+      aggregationRepository.findByTypeAndPeriodRange(AggregationPeriodType.DAY, monthStart, LocalDate(2026, 12, 31))
+    } returns listOf(dayAggregation(LocalDate(2026, 12, 31), trackEntries = listOf(AggregationRankEntry("track-1", "Track One", 60L))))
+
+    val result = service.findByPeriods(listOf(AggregationPeriodType.MONTH to monthStart), 5, today)
+
+    assertThat(result[AggregationPeriodType.MONTH to monthStart]!!.totalPlaybackSeconds).isEqualTo(60L)
+  }
+
+  @Test
+  fun `findByPeriods prefers stored aggregations and leaves past and future gaps and days untouched`() {
+    val today = LocalDate(2026, 12, 26)
+    val storedWeek = dayAggregation(LocalDate(2026, 12, 14)).copy(type = AggregationPeriodType.WEEK, totalPlaybackSeconds = 42L)
+    val periods = listOf(
+      AggregationPeriodType.WEEK to LocalDate(2026, 12, 14),
+      AggregationPeriodType.WEEK to LocalDate(2026, 12, 7),
+      AggregationPeriodType.WEEK to LocalDate(2026, 12, 28),
+      AggregationPeriodType.DAY to today,
+    )
+    every { aggregationRepository.findByPeriods(periods, 5) } returns mapOf((AggregationPeriodType.WEEK to LocalDate(2026, 12, 14)) to storedWeek)
+
+    val result = service.findByPeriods(periods, 5, today)
+
+    assertThat(result).containsOnlyKeys(AggregationPeriodType.WEEK to LocalDate(2026, 12, 14))
+    assertThat(result[AggregationPeriodType.WEEK to LocalDate(2026, 12, 14)]!!.totalPlaybackSeconds).isEqualTo(42L)
+    verify(exactly = 0) { aggregationRepository.findByTypeAndPeriodRange(any(), any(), any()) }
   }
 
   private fun dayAggregation(
