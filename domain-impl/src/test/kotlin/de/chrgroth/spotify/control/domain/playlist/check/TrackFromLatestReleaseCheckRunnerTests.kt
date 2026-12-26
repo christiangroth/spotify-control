@@ -1021,4 +1021,57 @@ class TrackFromLatestReleaseCheckRunnerTests {
     assertThat(result.isLeft()).isTrue()
     assertThat((result as Either.Left).value).isEqualTo(PlaylistFixError.FIX_FAILED)
   }
+
+  @Test
+  fun `fix passes replacement targeting album track when single and album version are both in playlist`() {
+    val singleTrack = buildPlaylistTrack("t-single", "single")
+    val albumTrack = buildPlaylistTrack("t-album", "album")
+    val appSingle = buildAppTrack("t-single", "Song A", "single")
+    val appAlbum = buildAppTrack("t-album", "Song A", "album")
+    val singleRelease = buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A", totalTracks = 1)
+    val albumRelease = buildAppAlbum("album", releaseDate = "2020-01-01", title = "Debut")
+
+    every { appTrackRepository.findByTrackIds(setOf(TrackId("t-single"), TrackId("t-album"))) } returns listOf(appSingle, appAlbum)
+    albumsByArtist[artistId] = listOf(singleRelease, albumRelease)
+    tracksByAlbum[AlbumId("single")] = listOf(appSingle)
+    tracksByAlbum[AlbumId("album")] = listOf(appAlbum)
+    every { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t-single" to "t-album")) } returns Unit.right()
+
+    val playlist = buildPlaylist(singleTrack, albumTrack)
+    val violations = runner.run(playlistId, playlist, null, emptyList()).violations
+    assertThat(violations.map { it.id }).containsExactly("t-single@0")
+
+    val result = runner.fix(accessToken, playlistId, playlist, null, emptyList(), setOf("t-single@0"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 1) { spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t-single" to "t-album")) }
+  }
+
+  @Test
+  fun `fix maps multiple outdated versions of the same song to the same original track`() {
+    val singleTrack = buildPlaylistTrack("t-single", "single")
+    val deluxeTrack = buildPlaylistTrack("t-deluxe", "deluxe")
+    val appSingle = buildAppTrack("t-single", "Song A", "single")
+    val appDeluxe = buildAppTrack("t-deluxe", "Song A", "deluxe")
+    val appAlbum = buildAppTrack("t-album", "Song A", "album")
+    val singleRelease = buildAppAlbum("single", type = "single", releaseDate = "2019-01-01", title = "Song A", totalTracks = 1)
+    val albumRelease = buildAppAlbum("album", releaseDate = "2020-01-01", title = "Debut")
+    val deluxeRelease = buildAppAlbum("deluxe", releaseDate = "2021-01-01", title = "Debut (Deluxe Edition)")
+
+    every { appTrackRepository.findByTrackIds(setOf(TrackId("t-single"), TrackId("t-deluxe"))) } returns listOf(appSingle, appDeluxe)
+    albumsByArtist[artistId] = listOf(singleRelease, albumRelease, deluxeRelease)
+    tracksByAlbum[AlbumId("single")] = listOf(appSingle)
+    tracksByAlbum[AlbumId("album")] = listOf(appAlbum)
+    tracksByAlbum[AlbumId("deluxe")] = listOf(appDeluxe)
+    every {
+      spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t-single" to "t-album", "t-deluxe" to "t-album"))
+    } returns Unit.right()
+
+    val result = runner.fix(accessToken, playlistId, buildPlaylist(singleTrack, deluxeTrack), null, emptyList(), setOf("t-single@0", "t-deluxe@1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 1) {
+      spotifyPlaylist.replacePlaylistTracks(accessToken, playlistId, mapOf("t-single" to "t-album", "t-deluxe" to "t-album"))
+    }
+  }
 }

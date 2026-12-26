@@ -80,11 +80,12 @@ class SingularityServiceTests {
     albumId = null,
   )
 
-  private fun buildAppTrack(trackId: String, title: String, artistId: String, artistName: String? = null) = AppTrack(
+  private fun buildAppTrack(trackId: String, title: String, artistId: String, artistName: String? = null, albumId: String? = null) = AppTrack(
     id = TrackId(trackId),
     title = title,
     artistId = ArtistId(artistId),
     artistName = artistName,
+    albumId = albumId?.let { AlbumId(it) },
     lastSync = Instant.fromEpochMilliseconds(0),
   )
 
@@ -105,9 +106,10 @@ class SingularityServiceTests {
     singularityReviewedUntil = reviewedUntil,
   )
 
-  private fun buildAppAlbum(albumId: String, title: String, artistId: String, releaseDate: String?) = AppAlbum(
+  private fun buildAppAlbum(albumId: String, title: String, artistId: String, releaseDate: String?, type: String? = "album") = AppAlbum(
     id = AlbumId(albumId),
     title = title,
+    type = type,
     artistId = ArtistId(artistId),
     releaseDate = releaseDate,
     lastSync = Instant.fromEpochMilliseconds(0),
@@ -265,6 +267,29 @@ class SingularityServiceTests {
 
     assertThat(result.isRight()).isTrue()
     verify { spotifyPlaylist.addPlaylistTracks(accessToken, endPlaylistId, listOf("challenger-1")) }
+  }
+
+  @Test
+  fun `handle AcceptSingularityChallenger does not add duplicate when track is already on End of the Road`() {
+    every { currentUserResolver.userId() } returns userId
+    every { playlistRepository.findAll() } returns listOf(
+      buildPlaylistInfo(endPlaylistId, PlaylistType.SINGULARITY),
+      buildPlaylistInfo(stagingPlaylistId, PlaylistType.SINGULARITY_STAGING),
+    )
+    every { playlistRepository.findByPlaylistId(endPlaylistId) } returns Playlist(endPlaylistId, listOf(buildPlaylistTrack("challenger-1", "other-artist")))
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyPlaylist.removePlaylistTracks(accessToken, stagingPlaylistId, listOf("challenger-1")) } returns Unit.right()
+    every { appArtistRepository.updateSingularityCurrentTrack(artistId, TrackId("challenger-1"), any()) } just runs
+    every { appTrackRepository.findByTrackIds(setOf(TrackId("challenger-1"))) } returns emptyList()
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns emptyList()
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = service.handle(DomainOutboxEvent.AcceptSingularityChallenger("artist-1", "challenger-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+    verify(exactly = 0) { spotifyPlaylist.replacePlaylistTracks(any(), any(), any()) }
+    verify { spotifyPlaylist.removePlaylistTracks(accessToken, stagingPlaylistId, listOf("challenger-1")) }
   }
 
   @Test
@@ -546,5 +571,210 @@ class SingularityServiceTests {
 
     assertThat(result.isLeft()).isTrue()
     result.mapLeft { assertThat(it).isEqualTo(SingularityError.PLAYLISTS_NOT_CONFIGURED) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger skips compilation releases`() {
+    every { currentUserResolver.userId() } returns userId
+    val compilation = buildAppAlbum("comp-1", "Greatest Hits", "artist-1", "2026-09-30", type = "compilation")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("comp-1"))) } returns listOf(compilation)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Artist One", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(compilation)
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("comp-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger skips live releases by title`() {
+    every { currentUserResolver.userId() } returns userId
+    val liveAlbum = buildAppAlbum("live-1", "Live at Wacken", "artist-1", "2026-09-30")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("live-1"))) } returns listOf(liveAlbum)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Artist One", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(liveAlbum)
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("live-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger skips live releases detected by track titles`() {
+    every { currentUserResolver.userId() } returns userId
+    val liveAlbum = buildAppAlbum("live-1", "The Roundhouse Tapes", "artist-1", "2026-09-30")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("live-1"))) } returns listOf(liveAlbum)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Artist One", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(liveAlbum)
+    every { appTrackRepository.findByAlbumId(AlbumId("live-1")) } returns listOf(
+      buildAppTrack("t1", "Song A - Live", "artist-1", albumId = "live-1"),
+      buildAppTrack("t2", "Song B (Live at Wacken)", "artist-1", albumId = "live-1"),
+      buildAppTrack("t3", "Intro", "artist-1", albumId = "live-1"),
+    )
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("live-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger skips remaster releases`() {
+    every { currentUserResolver.userId() } returns userId
+    val remaster = buildAppAlbum("rem-1", "Classic Album (Remastered 2026)", "artist-1", "2026-09-30")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("rem-1"))) } returns listOf(remaster)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Artist One", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(remaster)
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("rem-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger stages nothing and advances watermark for a best-of album with only old songs`() {
+    every { currentUserResolver.userId() } returns userId
+    val oldAlbum = buildAppAlbum("old-1", "In Rock", "artist-1", "1970-06-05")
+    val bestOf = buildAppAlbum("best-1", "Deep Purple - the Best Ballade", "artist-1", "2026-09-30")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("best-1"))) } returns listOf(bestOf)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Deep Purple", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(oldAlbum, bestOf)
+    every { appTrackRepository.findByAlbumId(AlbumId("best-1")) } returns listOf(
+      buildAppTrack("b1", "Child in Time", "artist-1", albumId = "best-1"),
+      buildAppTrack("b2", "Wasted Sunsets", "artist-1", albumId = "best-1"),
+    )
+    every { appTrackRepository.findByAlbumIds(setOf(AlbumId("old-1"))) } returns listOf(
+      buildAppTrack("o1", "Child in Time", "artist-1", albumId = "old-1"),
+      buildAppTrack("o2", "Wasted Sunsets", "artist-1", albumId = "old-1"),
+    )
+    every { appArtistRepository.advanceSingularityReviewedUntil(any(), any()) } just runs
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("best-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+    verify { appArtistRepository.advanceSingularityReviewedUntil(artistId, ReleaseClassifier.parseReleaseDate("2026-09-30")!!) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger stages nothing and advances watermark for a remaster EP with only old songs`() {
+    every { currentUserResolver.userId() } returns userId
+    val oldAlbum = buildAppAlbum("old-1", "Human Clay", "artist-1", "1999-09-28")
+    val ep = buildAppAlbum("ep-1", "Cousins' Creed", "artist-1", "2026-12-11", type = "single")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("ep-1"))) } returns listOf(ep)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Creed", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(oldAlbum, ep)
+    every { appTrackRepository.findByAlbumId(AlbumId("ep-1")) } returns listOf(
+      buildAppTrack("e1", "Higher - Remastered 2024", "artist-1", albumId = "ep-1"),
+      buildAppTrack("e2", "My Sacrifice - Remastered 2026", "artist-1", albumId = "ep-1"),
+      buildAppTrack("e3", "My Own Prison", "artist-1", albumId = "ep-1"),
+    )
+    every { appTrackRepository.findByAlbumIds(setOf(AlbumId("old-1"))) } returns listOf(
+      buildAppTrack("o1", "Higher", "artist-1", albumId = "old-1"),
+      buildAppTrack("o2", "My Sacrifice", "artist-1", albumId = "old-1"),
+      buildAppTrack("o3", "My Own Prison", "artist-1", albumId = "old-1"),
+    )
+    every { appArtistRepository.advanceSingularityReviewedUntil(any(), any()) } just runs
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("ep-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+    verify { appArtistRepository.advanceSingularityReviewedUntil(artistId, ReleaseClassifier.parseReleaseDate("2026-12-11")!!) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger stages only new tracks when a new album contains one old and nine new songs`() {
+    every { currentUserResolver.userId() } returns userId
+    val oldAlbum = buildAppAlbum("old-1", "Old Album", "artist-1", "2020-01-01")
+    val newAlbum = buildAppAlbum("new-1", "New Album", "artist-1", "2026-12-11")
+    val newSongs = (1..9).map { i -> buildAppTrack("n$i", "Brand New Song $i", "artist-1", albumId = "new-1") }
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("new-1"))) } returns listOf(newAlbum)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Artist One", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(oldAlbum, newAlbum)
+    every { appTrackRepository.findByAlbumId(AlbumId("new-1")) } returns listOf(
+      buildAppTrack("dup-1", "Old Hit - Remastered 2026", "artist-1", albumId = "new-1"),
+    ) + newSongs
+    every { appTrackRepository.findByAlbumIds(setOf(AlbumId("old-1"))) } returns listOf(
+      buildAppTrack("o1", "Old Hit", "artist-1", albumId = "old-1"),
+    )
+    every { playlistRepository.findAll() } returns listOf(
+      buildPlaylistInfo(endPlaylistId, PlaylistType.SINGULARITY),
+      buildPlaylistInfo(stagingPlaylistId, PlaylistType.SINGULARITY_STAGING),
+    )
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    val expectedIds = newSongs.map { it.id.value }
+    every { spotifyPlaylist.addPlaylistTracks(accessToken, stagingPlaylistId, expectedIds) } returns Unit.right()
+    every { appArtistRepository.advanceSingularityReviewedUntil(any(), any()) } just runs
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("new-1"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 1) { spotifyPlaylist.addPlaylistTracks(accessToken, stagingPlaylistId, expectedIds) }
+    verify { appArtistRepository.advanceSingularityReviewedUntil(artistId, ReleaseClassifier.parseReleaseDate("2026-12-11")!!) }
+    verify { outboxPort.enqueue(DomainOutboxEvent.SyncPlaylistData(stagingPlaylistId)) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger skips Parkway Drive live album HOME`() {
+    every { currentUserResolver.userId() } returns userId
+    val liveAlbum = buildAppAlbum("pwd-live", "HOME (Live at the Sydney Opera House)", "artist-1", "2026-12-04")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("pwd-live"))) } returns listOf(liveAlbum)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Parkway Drive", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(liveAlbum)
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("pwd-live"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 0) { spotifyPlaylist.addPlaylistTracks(any(), any(), any()) }
+  }
+
+  @Test
+  fun `handle DetectSingularityChallenger skips live bonus tracks on a new studio album`() {
+    every { currentUserResolver.userId() } returns userId
+    val newAlbum = buildAppAlbum("album-live-bonus", "New Studio Album", "artist-1", "2026-12-04")
+    every { appAlbumRepository.findByAlbumIds(setOf(AlbumId("album-live-bonus"))) } returns listOf(newAlbum)
+    every { appArtistRepository.findByArtistIds(setOf(artistId)) } returns listOf(
+      buildAppArtist(artistId, "Parkway Drive", currentTrackId = TrackId("current-1"), reviewedUntil = Instant.fromEpochSeconds(0)),
+    )
+    every { appAlbumRepository.findByArtistId(artistId) } returns listOf(newAlbum)
+    every { appTrackRepository.findByAlbumId(AlbumId("album-live-bonus")) } returns listOf(
+      buildAppTrack("s1", "Brand New Song", "artist-1", albumId = "album-live-bonus"),
+      buildAppTrack("l1", "Glitch - Live at the Sydney Opera House", "artist-1", albumId = "album-live-bonus"),
+    )
+    every { playlistRepository.findAll() } returns listOf(
+      buildPlaylistInfo(endPlaylistId, PlaylistType.SINGULARITY),
+      buildPlaylistInfo(stagingPlaylistId, PlaylistType.SINGULARITY_STAGING),
+    )
+    every { spotifyAccessToken.getValidAccessToken() } returns accessToken
+    every { spotifyPlaylist.addPlaylistTracks(accessToken, stagingPlaylistId, listOf("s1")) } returns Unit.right()
+    every { appArtistRepository.advanceSingularityReviewedUntil(any(), any()) } just runs
+    every { outboxPort.enqueue(any()) } just runs
+
+    val result = service.handle(DomainOutboxEvent.DetectSingularityChallenger("album-live-bonus"))
+
+    assertThat(result.isRight()).isTrue()
+    verify(exactly = 1) { spotifyPlaylist.addPlaylistTracks(accessToken, stagingPlaylistId, listOf("s1")) }
+    verify { appArtistRepository.advanceSingularityReviewedUntil(artistId, ReleaseClassifier.parseReleaseDate("2026-12-04")!!) }
   }
 }
