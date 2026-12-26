@@ -483,6 +483,49 @@
         .sse-flash {
             animation: sse-flash-pulse 1s ease-out;
         }
+        /* Top navigation progress bar shown after a short delay on page transitions */
+        @keyframes app-nav-progress-slide {
+            0%   { transform: translateX(-100%); }
+            100% { transform: translateX(350%); }
+        }
+        .app-nav-progress {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            z-index: 2000;
+            pointer-events: none;
+            opacity: 0;
+            background-color: rgba(29, 185, 84, 0.18);
+            overflow: hidden;
+            transition: opacity 150ms ease;
+        }
+        .app-nav-progress::before {
+            content: "";
+            display: block;
+            width: 35%;
+            height: 100%;
+            background-color: var(--spotify-green);
+            box-shadow: 0 0 8px rgba(29, 185, 84, 0.6);
+            transform: translateX(-100%);
+        }
+        .app-nav-progress.active {
+            opacity: 1;
+        }
+        .app-nav-progress.active::before {
+            animation: app-nav-progress-slide 1.1s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .app-nav-progress {
+                transition: none;
+            }
+            .app-nav-progress.active::before {
+                width: 100%;
+                transform: none;
+                animation: none;
+            }
+        }
         /* Desktop: the phone layout above stays the base; wide screens get more content width,
            the bottom tab bar turns into a left sidebar and the to-do cards sit in one row. */
         @media (min-width: 768px) {
@@ -539,6 +582,7 @@
     </style>
 </head>
 <body>
+    <div id="app-nav-progress" class="app-nav-progress" role="progressbar" aria-label="{msg:layoutLoadingLabel()}" aria-hidden="true"></div>
     {#insert appHeader}
     <header class="app-header" data-testid="app-header">
         <div class="app-header-row">
@@ -585,6 +629,7 @@
     <script src="/sse-utils.js"></script>
     <script src="/language-utils.js"></script>
     <script src="/sw-register.js"></script>
+    <script src="/nav-loading.js"></script>
     {#insert scripts}{/insert}
     {#insert navbarSse}
     <script>
@@ -622,28 +667,28 @@
             }
 
             function updateNavbarOutboxStatus() {
-                fetch('/health/snippets/navbar-outbox-status')
-                    .then(function (r) { return r.text(); })
+                fetch('/health/snippets/navbar-outbox-status', { cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.text() : null; })
                     .then(function (text) {
-                        if (outboxSvg) outboxSvg.style.color = text.trim() === 'ok' ? '#1db954' : '#dc3545';
+                        if (text !== null && outboxSvg) outboxSvg.style.color = text.trim() === 'ok' ? '#1db954' : '#dc3545';
                     })
                     .catch(function () {});
             }
 
             function updateNavbarPlaybackStatus() {
-                fetch('/health/snippets/navbar-playback-status')
-                    .then(function (r) { return r.text(); })
+                fetch('/health/snippets/navbar-playback-status', { cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.text() : null; })
                     .then(function (text) {
-                        if (playbackSvg) playbackSvg.style.color = text.trim() === 'active' ? '#1db954' : '#888888';
+                        if (text !== null && playbackSvg) playbackSvg.style.color = text.trim() === 'active' ? '#1db954' : '#888888';
                     })
                     .catch(function () {});
             }
 
             function refreshOutboxPopupContent() {
-                fetch('/health/snippets/outbox-partitions')
-                    .then(function (r) { return r.text(); })
+                fetch('/health/snippets/outbox-partitions', { cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.text() : null; })
                     .then(function (html) {
-                        if (outboxPopupContent) {
+                        if (html !== null && outboxPopupContent) {
                             outboxPopupContent.innerHTML = html;
                             startNavbarOutboxPopupCountdown();
                         }
@@ -686,13 +731,29 @@
             }
 
             function refreshNotificationBadge() {
-                fetch('/notifications/unread-count')
+                fetch('/notifications/unread-count', { cache: 'no-store' })
                     .then(function (response) { return response.ok ? response.json() : null; })
                     .then(function (data) { if (data) showNotificationCount(data.count); })
                     .catch(function () {});
             }
 
+            function refreshNavbarIndicators() {
+                updateNavbarOutboxStatus();
+                updateNavbarPlaybackStatus();
+            }
+
             if (notificationBadge) showNotificationCount(parseInt(notificationBadge.dataset.count, 10) || 0);
+
+            // Fetch immediately on load so icons never wait for the first SSE event, and refresh on bfcache restore,
+            // app resume (iOS standalone PWA), and a periodic fallback (e.g. when playback stops and the active window expires).
+            refreshNavbarIndicators();
+            window.addEventListener('pageshow', refreshNavbarIndicators);
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) refreshNavbarIndicators();
+            });
+            setInterval(function () {
+                if (!document.hidden) refreshNavbarIndicators();
+            }, 30000);
 
             connectSse('/health/events', function (event) {
                 if (event.data === 'refresh-outbox-partitions') {

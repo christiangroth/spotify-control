@@ -26,16 +26,12 @@ class AppTemplateGlobals(
   @field:ConfigProperty(name = "quarkus.application.version")
   lateinit var version: String
 
-  @field:ConfigProperty(name = "grafana.cloud.stack-url", defaultValue = "")
-  lateinit var grafanaCloudStackUrl: String
-
   @Inject
   private lateinit var routingContext: RoutingContext
 
   fun onEngineBuilder(@Observes builder: EngineBuilder) {
     builder.addTemplateInstanceInitializer { instance ->
       instance.data("appBuildVersion", version)
-      instance.data("grafanaCloudStackUrl", grafanaCloudStackUrl)
       // Qute also runs this initializer for every message bundle template ({msg:...} with parameters), i.e. once per
       // table row on list pages. Computed data is only evaluated when a template actually references the key (the
       // layout navbar), so message templates never trigger these lookups.

@@ -1,15 +1,23 @@
 package de.chrgroth.spotify.control.adapter.`in`.http.frontend
 
+import de.chrgroth.spotify.control.domain.model.playback.aggregation.AggregationPeriodType
+import de.chrgroth.spotify.control.domain.model.playback.aggregation.AggregationRankEntry
+import de.chrgroth.spotify.control.domain.model.playback.aggregation.PlaybackAggregation
 import de.chrgroth.spotify.control.domain.model.user.User
 import de.chrgroth.spotify.control.domain.model.user.UserId
 import de.chrgroth.spotify.control.domain.port.`in`.infra.DashboardPort
+import de.chrgroth.spotify.control.domain.port.out.playback.PlaybackAggregationRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.user.UserRepositoryPort
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.security.TestSecurity
 import io.restassured.RestAssured.given
 import jakarta.inject.Inject
+import java.time.DayOfWeek
+import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlinx.datetime.LocalDate
 import org.hamcrest.CoreMatchers.containsString
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -23,6 +31,9 @@ class DashboardPageTests {
 
   @Inject
   lateinit var dashboardPort: DashboardPort
+
+  @Inject
+  lateinit var aggregationRepository: PlaybackAggregationRepositoryPort
 
   @BeforeEach
   fun seedUser() {
@@ -91,6 +102,80 @@ class DashboardPageTests {
       .body(containsString("""data-testid="todo-follow-suggestions""""))
       .body(containsString("""data-testid="todo-undecided-artists""""))
       .body(containsString("""data-testid="week-kpis""""))
+  }
+
+  @Test
+  fun `dashboard page aggregates current week KPIs from daily aggregations when no WEEK document exists`() {
+    val monday = java.time.LocalDate.now(ZoneOffset.UTC).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val weekStart = LocalDate(monday.year, monday.monthValue, monday.dayOfMonth)
+    val nextDay = monday.plusDays(1).let { LocalDate(it.year, it.monthValue, it.dayOfMonth) }
+    aggregationRepository.deleteAll()
+    try {
+      aggregationRepository.save(
+        PlaybackAggregation(
+          type = AggregationPeriodType.DAY,
+          periodStart = weekStart,
+          totalPlaybackSeconds = 1800L,
+          eventCount = 5L,
+          distinctArtistCount = 2,
+          distinctTrackCount = 2,
+          distinctAlbumCount = 1,
+          artistEntries = listOf(
+            AggregationRankEntry("artist-1", "Artist One", 1200L),
+            AggregationRankEntry("artist-2", "Artist Two", 600L),
+          ),
+          albumEntries = emptyList(),
+          trackEntries = listOf(
+            AggregationRankEntry("track-1", "Track One", 1200L),
+            AggregationRankEntry("track-2", "Track Two", 600L),
+          ),
+          activityEntries = emptyList(),
+        ),
+      )
+      aggregationRepository.save(
+        PlaybackAggregation(
+          type = AggregationPeriodType.DAY,
+          periodStart = nextDay,
+          totalPlaybackSeconds = 2400L,
+          eventCount = 4L,
+          distinctArtistCount = 2,
+          distinctTrackCount = 2,
+          distinctAlbumCount = 1,
+          artistEntries = listOf(
+            AggregationRankEntry("artist-1", "Artist One", 1200L),
+            AggregationRankEntry("artist-3", "Artist Three", 1200L),
+          ),
+          albumEntries = emptyList(),
+          trackEntries = listOf(
+            AggregationRankEntry("track-1", "Track One", 1200L),
+            AggregationRankEntry("track-3", "Track Three", 1200L),
+          ),
+          activityEntries = emptyList(),
+        ),
+      )
+
+      given()
+        .`when`()
+        .get("/dashboard")
+        .then()
+        .statusCode(200)
+        .body(containsString("""data-testid="listened-minutes">1 h 10 min<"""))
+        .body(containsString("""<b>3</b><span>Tracks</span>"""))
+        .body(containsString("""<b>3</b><span>Artists</span>"""))
+    } finally {
+      aggregationRepository.deleteAll()
+    }
+  }
+
+  @Test
+  fun `dashboard page includes centralized navigation loading indicator`() {
+    given()
+      .`when`()
+      .get("/dashboard")
+      .then()
+      .statusCode(200)
+      .body(containsString("""id="app-nav-progress""""))
+      .body(containsString("""src="/nav-loading.js""""))
   }
 
   @Test
@@ -184,6 +269,9 @@ class DashboardPageTests {
       .body(containsString("connectSse('/health/events'"))
       .body(containsString("refresh-outbox-partitions"))
       .body(containsString("refresh-playback-state"))
+      .body(containsString("refreshNavbarIndicators()"))
+      .body(containsString("cache: 'no-store'"))
+      .body(containsString("visibilitychange"))
   }
 
   @Test

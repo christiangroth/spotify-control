@@ -1,5 +1,4 @@
 {@java.lang.String appBuildVersion}
-{@java.lang.String grafanaCloudStackUrl}
 {#include layout.html}
     {#title}{msg:commonAppName()} – {msg:layoutTabMoreLabel()}{/title}
     {#pageTitle}{msg:layoutTabMoreLabel()}{/pageTitle}
@@ -38,12 +37,6 @@
 
         <h2 class="app-h2">{msg:moreExternalHeading()}</h2>
         <div class="app-list">
-            {#if grafanaCloudStackUrl}
-            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-overview/overview" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-overview-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaOverviewLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
-            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-logs/quarkus-logs" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-logs-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaLogsLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
-            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-technical/technical-overview" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-technical-overview-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaTechnicalLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
-            <a href="{grafanaCloudStackUrl}/d/q-spotify-control-domain/domain-overview" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="grafana-domain-overview-link"><i class="bi bi-bar-chart-line-fill"></i><div class="app-row-main"><div class="app-row-title">Grafana {msg:layoutNavGrafanaDomainLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
-            {/if}
             <a href="https://cloud.mongodb.com/v2/699f08e3a7adcacf36dd2d4a#/explorer" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="mongodb-atlas-link"><i class="bi bi-database"></i><div class="app-row-main"><div class="app-row-title">MongoDB {msg:layoutNavMongodbAtlasLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>
             <a href="/docs/arc42/arc42.md" class="app-row" data-testid="docs-link"><i class="bi bi-book"></i><div class="app-row-main"><div class="app-row-title">{msg:layoutNavDocsLabel()}</div></div><i class="bi bi-chevron-right text-secondary"></i></a>
             <a href="https://github.com/christiangroth/spotify-control" target="_blank" rel="noopener noreferrer" class="app-row" data-testid="github-link"><i class="bi bi-github"></i><div class="app-row-main"><div class="app-row-title">GitHub {msg:layoutNavGithubLabel()}</div></div><i class="bi bi-box-arrow-up-right text-secondary"></i></a>

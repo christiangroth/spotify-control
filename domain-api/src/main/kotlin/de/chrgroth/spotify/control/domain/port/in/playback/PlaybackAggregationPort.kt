@@ -16,6 +16,7 @@ interface PlaybackAggregationPort {
   fun rebuildAllAggregations()
   fun enqueueRebuildAllAggregations()
   fun findByPeriods(periods: List<Pair<AggregationPeriodType, LocalDate>>, topEntriesLimit: Int): Map<Pair<AggregationPeriodType, LocalDate>, PlaybackAggregation>
+  fun aggregateWeekFromDays(weekStart: LocalDate): PlaybackAggregation
   fun handle(event: DomainOutboxEvent.AggregatePlaybackData): Either<DomainError, Unit>
   fun handle(event: DomainOutboxEvent.RebuildAllAggregations): Either<DomainError, Unit>
 }

@@ -85,47 +85,17 @@ class HealthPageTests {
   }
 
   @Test
-  fun `health page contains grafana overview link on the more page`() {
+  fun `more page no longer contains grafana links`() {
     given()
       .`when`()
       .get("/more")
       .then()
       .statusCode(200)
-      .body(containsString("""data-testid="grafana-overview-link""""))
-      .body(containsString("https://test.grafana.net/d/q-spotify-control-overview/overview"))
-  }
-
-  @Test
-  fun `health page contains grafana logs link on the more page`() {
-    given()
-      .`when`()
-      .get("/more")
-      .then()
-      .statusCode(200)
-      .body(containsString("""data-testid="grafana-logs-link""""))
-      .body(containsString("https://test.grafana.net/d/q-spotify-control-logs/quarkus-logs"))
-  }
-
-  @Test
-  fun `health page contains grafana technical overview link on the more page`() {
-    given()
-      .`when`()
-      .get("/more")
-      .then()
-      .statusCode(200)
-      .body(containsString("""data-testid="grafana-technical-overview-link""""))
-      .body(containsString("https://test.grafana.net/d/q-spotify-control-technical/technical-overview"))
-  }
-
-  @Test
-  fun `health page contains grafana domain overview link on the more page`() {
-    given()
-      .`when`()
-      .get("/more")
-      .then()
-      .statusCode(200)
-      .body(containsString("""data-testid="grafana-domain-overview-link""""))
-      .body(containsString("https://test.grafana.net/d/q-spotify-control-domain/domain-overview"))
+      .body(not(containsString("grafana-overview-link")))
+      .body(not(containsString("grafana-logs-link")))
+      .body(not(containsString("grafana-technical-overview-link")))
+      .body(not(containsString("grafana-domain-overview-link")))
+      .body(not(containsString("grafana.net")))
   }
 
   @Test
