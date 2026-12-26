@@ -13,8 +13,6 @@ import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.SyncCause
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTrace
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTraceEntityType
 import de.chrgroth.spotify.control.domain.outbox.DomainOutboxEvent
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
@@ -22,7 +20,6 @@ import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPo
 import de.chrgroth.spotify.control.domain.port.out.playlist.AppPlaylistCheckRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.CatalogNotificationPort
-import de.chrgroth.spotify.control.domain.port.out.catalog.SyncTraceRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.infra.DashboardRefreshPort
 import de.chrgroth.spotify.control.domain.port.out.infra.OutboxPort
 import de.chrgroth.spotify.control.domain.port.out.playback.RecentlyPartialPlayedRepositoryPort
@@ -53,7 +50,6 @@ class CatalogService(
   private val dashboardRefresh: DashboardRefreshPort,
   private val syncController: SyncController,
   private val playbackAggregation: PlaybackAggregationPort,
-  private val syncTraceRepository: SyncTraceRepositoryPort,
   private val statsInvalidator: StatsInvalidator,
   private val catalogNotification: CatalogNotificationPort,
 ) : CatalogPort {
@@ -365,9 +361,7 @@ class CatalogService(
         if (newAlbums.isNotEmpty()) {
           appAlbumRepository.upsertAll(newAlbums)
           statsInvalidator.markCatalogDirty()
-          val now = Clock.System.now()
           newAlbums.forEach { album ->
-            syncTraceRepository.upsert(SyncTrace(SyncTraceEntityType.ALBUM, album.id.value, SyncCause.ArtistDiscography(artistId), now))
             outboxPort.enqueue(DomainOutboxEvent.SyncAlbumDetails(album.id.value))
           }
         } else {

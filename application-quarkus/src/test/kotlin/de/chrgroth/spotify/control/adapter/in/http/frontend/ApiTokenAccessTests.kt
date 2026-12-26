@@ -115,7 +115,6 @@ class ApiTokenAccessTests {
       "/api/v1/catalog/artists",
       "/api/v1/catalog/artists/shallow",
       "/api/v1/catalog/albums",
-      "/api/v1/catalog/sync-timeline",
       "/api/v1/playback/events",
       "/api/v1/playlists",
       "/api/v1/playlists/checks",

@@ -8,23 +8,14 @@ import de.chrgroth.spotify.control.domain.model.catalog.ArtistBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
 import de.chrgroth.spotify.control.domain.model.catalog.CatalogStats
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncEntityType
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncTimelineEntry
-import de.chrgroth.spotify.control.domain.model.catalog.CatalogSyncTimelinePage
 import de.chrgroth.spotify.control.domain.model.catalog.FollowedArtistItem
 import de.chrgroth.spotify.control.domain.model.catalog.FollowedArtistsOverview
-import de.chrgroth.spotify.control.domain.model.catalog.SyncCause
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTraceDisplay
-import de.chrgroth.spotify.control.domain.model.catalog.SyncTraceEntityType
 import de.chrgroth.spotify.control.domain.model.catalog.TrackBrowseItem
 import de.chrgroth.spotify.control.domain.model.catalog.TrackId
 import de.chrgroth.spotify.control.domain.port.`in`.catalog.CatalogBrowserPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppAlbumRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppArtistRepositoryPort
 import de.chrgroth.spotify.control.domain.port.out.catalog.AppTrackRepositoryPort
-import de.chrgroth.spotify.control.domain.port.out.catalog.SyncTraceRepositoryPort
-import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistRepositoryPort
-import de.chrgroth.spotify.control.domain.user.CurrentUserResolver
 import jakarta.enterprise.context.ApplicationScoped
 
 @ApplicationScoped
@@ -33,9 +24,6 @@ class CatalogBrowserService(
   private val appArtistRepository: AppArtistRepositoryPort,
   private val appAlbumRepository: AppAlbumRepositoryPort,
   private val appTrackRepository: AppTrackRepositoryPort,
-  private val syncTraceRepository: SyncTraceRepositoryPort,
-  private val playlistRepository: PlaylistRepositoryPort,
-  private val currentUserResolver: CurrentUserResolver,
   private val catalogStatsCache: CatalogStatsCache,
 ) : CatalogBrowserPort {
 
@@ -167,87 +155,6 @@ class CatalogBrowserService(
           durationMs = track.durationMs ?: 0L,
         )
       }
-  }
-
-  override fun getArtistSyncTrace(artistId: String): SyncTraceDisplay? {
-    val trace = syncTraceRepository.find(SyncTraceEntityType.ARTIST, artistId) ?: return null
-    return SyncTraceDisplay(describeCause(trace.cause), trace.triggeredAt)
-  }
-
-  override fun getAlbumSyncTrace(albumId: String): SyncTraceDisplay? {
-    val trace = syncTraceRepository.find(SyncTraceEntityType.ALBUM, albumId) ?: return null
-    var description = describeCause(trace.cause)
-    val cause = trace.cause
-    if (cause is SyncCause.ArtistDiscography) {
-      val artistTrace = syncTraceRepository.find(SyncTraceEntityType.ARTIST, cause.artistId)
-      if (artistTrace != null) {
-        description += " (artist itself was synced because: ${describeCause(artistTrace.cause)})"
-      }
-    }
-    return SyncTraceDisplay(description, trace.triggeredAt)
-  }
-
-  override fun getSyncTimeline(artistOffset: Int, albumOffset: Int, limit: Int): CatalogSyncTimelinePage {
-    val artistCandidates = appArtistRepository.findRecentlySynced(artistOffset, limit + 1)
-    val albumCandidates = appAlbumRepository.findRecentlySynced(albumOffset, limit + 1)
-
-    val artistHasMoreBeyondBatch = artistCandidates.size > limit
-    val albumHasMoreBeyondBatch = albumCandidates.size > limit
-    val boundedArtists = artistCandidates.take(limit)
-    val boundedAlbums = albumCandidates.take(limit)
-
-    val albumCountByArtistId = appAlbumRepository.countByArtistIds(boundedArtists.map { it.id }.toSet())
-
-    val artistEntries = boundedArtists.map { artist ->
-      CatalogSyncTimelineEntry(
-        entityType = CatalogSyncEntityType.ARTIST,
-        syncedAt = artist.lastSync,
-        artistId = artist.id.value,
-        artistName = artist.artistName,
-        albumCount = (albumCountByArtistId[artist.id.value] ?: 0L).toInt(),
-      )
-    }
-    val albumEntries = boundedAlbums.map { album ->
-      CatalogSyncTimelineEntry(
-        entityType = CatalogSyncEntityType.ALBUM,
-        syncedAt = album.lastSync,
-        artistId = album.artistId?.value,
-        artistName = album.artistName,
-        albumId = album.id.value,
-        albumName = album.title,
-        trackCount = album.totalTracks ?: 0,
-      )
-    }
-
-    val merged = (artistEntries + albumEntries).sortedByDescending { it.syncedAt }
-    val page = merged.take(limit)
-    val artistTaken = page.count { it.entityType == CatalogSyncEntityType.ARTIST }
-    val albumTaken = page.count { it.entityType == CatalogSyncEntityType.ALBUM }
-
-    return CatalogSyncTimelinePage(
-      entries = page,
-      nextArtistOffset = artistOffset + artistTaken,
-      nextAlbumOffset = albumOffset + albumTaken,
-      hasMore = merged.size > limit || artistHasMoreBeyondBatch || albumHasMoreBeyondBatch,
-    )
-  }
-
-  private fun describeCause(cause: SyncCause): String = when (cause) {
-    is SyncCause.Playback -> "Played track '${trackName(cause.trackId)}'"
-    is SyncCause.Playlist -> "Found in playlist '${playlistName(cause.playlistId)}' via track '${trackName(cause.trackId)}'"
-    is SyncCause.ArtistDiscography -> "Synced as part of full discography sync for artist '${artistName(cause.artistId)}'"
-    is SyncCause.ManualResync -> "Manual or scheduled catalog resync"
-  }
-
-  private fun trackName(trackId: String): String =
-    appTrackRepository.findByTrackIds(setOf(TrackId(trackId))).firstOrNull()?.title ?: trackId
-
-  private fun artistName(artistId: String): String =
-    appArtistRepository.findByArtistIds(setOf(ArtistId(artistId))).firstOrNull()?.artistName ?: artistId
-
-  private fun playlistName(playlistId: String): String {
-    currentUserResolver.userId() ?: return playlistId
-    return playlistRepository.findAll().firstOrNull { it.spotifyPlaylistId == playlistId }?.name ?: playlistId
   }
 
   companion object {

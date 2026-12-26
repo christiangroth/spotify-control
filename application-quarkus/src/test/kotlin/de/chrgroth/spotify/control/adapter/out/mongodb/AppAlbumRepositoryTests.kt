@@ -178,19 +178,6 @@ class AppAlbumRepositoryTests {
   }
 
   @Test
-  fun `findRecentlySynced returns albums ordered by lastSync descending`() {
-    val older = album("recent-older")
-    appAlbumRepository.upsertAll(listOf(older))
-    Thread.sleep(5)
-    val newer = album("recent-newer")
-    appAlbumRepository.upsertAll(listOf(newer))
-
-    val ids = appAlbumRepository.findRecentlySynced(offset = 0, limit = 10000).map { it.id }
-
-    assertThat(ids.indexOf(newer.id)).isLessThan(ids.indexOf(older.id))
-  }
-
-  @Test
   fun `searchByTitle matches case-insensitively by substring`() {
     val suffix = UUID.randomUUID().toString()
     appAlbumRepository.upsertAll(listOf(album("search-$suffix").copy(title = "The Search Album $suffix")))
