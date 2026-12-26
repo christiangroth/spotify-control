@@ -1,3 +1,13 @@
+# 0.144.0 (2026.12.26)
+
+## New Features
+* Removed the Catalog Sync page from the More menu.
+* Moved the Docs link on the More page into the System group.
+
+
+
+---
+
 # 0.143.2 (2026.12.26)
 
 ## Bugfixes / Chore
