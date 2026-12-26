@@ -79,7 +79,7 @@ class ReleaseCatalog(
   private fun classify(album: AppAlbum): Release {
     val albumTracks = tracksByAlbumId[album.id].orEmpty()
     val live = ReleaseClassifier.isLiveTitle(album.title) ||
-      albumTracks.count { LIVE_TRACK_MARKER.containsMatchIn(it.title.lowercase()) } * 2 > albumTracks.size
+      albumTracks.count { ReleaseClassifier.isLiveTrackTitle(it.title) } * 2 > albumTracks.size
     val compilation = album.type.equals(TYPE_COMPILATION, ignoreCase = true)
     val otherAlbums = album.artistId?.let { albumsByArtistId[it] }.orEmpty()
     val remaster = !live && !compilation && ReleaseClassifier.isRemaster(album, otherAlbums)
@@ -165,9 +165,6 @@ class ReleaseCatalog(
     private const val RANK_EP = 2
     private const val RANK_SINGLE = 1
     private const val RANK_OTHER = 0
-
-    /** Track titles like "Song - Live", "Song (Live at Wacken)" or "Song [Live]". */
-    private val LIVE_TRACK_MARKER = Regex("(?:[-–—]\\s*|[(\\[]\\s*)live\\b")
 
     private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
 

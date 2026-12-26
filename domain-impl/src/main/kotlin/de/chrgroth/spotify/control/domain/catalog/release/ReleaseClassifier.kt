@@ -76,6 +76,9 @@ object ReleaseClassifier {
     editionPrefixes = """(?:\d+(?:st|nd|rd|th)\s+)?anniversary|remaster\w*|reissue\w*""",
   )
 
+  /** Track titles like "Song - Live", "Song (Live at Wacken)" or "Song [Live]". */
+  private val LIVE_TRACK_MARKER = Regex("""(?:[-–—]\s*|[(\[]\s*)live\b""")
+
   private const val YEAR_ONLY_DATE_LENGTH = 4
   private const val YEAR_MONTH_DATE_LENGTH = 7
   private const val FULL_DATE_LENGTH = 10
@@ -134,6 +137,10 @@ object ReleaseClassifier {
     val normalized = title?.lowercase()?.trim() ?: return false
     return LIVE_TITLE_PATTERNS.any { it.containsMatchIn(normalized) }
   }
+
+  /** Whether an individual track title marks a live recording (e.g. "Song - Live", "Song (Live at Wacken)"). */
+  fun isLiveTrackTitle(title: String): Boolean =
+    LIVE_TRACK_MARKER.containsMatchIn(title.lowercase())
 
   /**
    * Compares two Spotify release dates at the coarsest precision both share, so "2001" vs "2001-08-21" is a tie

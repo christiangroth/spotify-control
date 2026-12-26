@@ -28,13 +28,14 @@ class PlaylistTrackReplacementPlanTests {
   }
 
   @Test
-  fun `replaces every occurrence of a track that is in the playlist several times`() {
+  fun `replaces a track that is in the playlist several times without creating duplicates`() {
     val playlist = listOf("old", "a", "old", "old", "b")
 
     val plan = PlaylistTrackReplacementPlan.of(playlist, mapOf("old" to "new"))
 
+    assertThat(plan.inserts).containsExactly(PlaylistTrackReplacementPlan.Insert(1, "new"))
     assertThat(plan.removeTrackIds).containsExactly("old")
-    assertThat(applyLikeSpotify(playlist, plan)).containsExactly("new", "a", "new", "new", "b")
+    assertThat(applyLikeSpotify(playlist, plan)).containsExactly("new", "a", "b")
   }
 
   @Test
@@ -47,12 +48,36 @@ class PlaylistTrackReplacementPlanTests {
   }
 
   @Test
-  fun `keeps an existing copy of the new track`() {
+  fun `does not insert the new track again when it is already in the playlist`() {
     val playlist = listOf("new", "old", "a")
 
     val plan = PlaylistTrackReplacementPlan.of(playlist, mapOf("old" to "new"))
 
-    assertThat(applyLikeSpotify(playlist, plan)).containsExactly("new", "new", "a")
+    assertThat(plan.inserts).isEmpty()
+    assertThat(plan.removeTrackIds).containsExactly("old")
+    assertThat(applyLikeSpotify(playlist, plan)).containsExactly("new", "a")
+  }
+
+  @Test
+  fun `inserts target track only once at the first position when multiple old tracks map to it`() {
+    val playlist = listOf("a", "old1", "b", "old2", "c")
+
+    val plan = PlaylistTrackReplacementPlan.of(playlist, mapOf("old1" to "new", "old2" to "new"))
+
+    assertThat(plan.inserts).containsExactly(PlaylistTrackReplacementPlan.Insert(2, "new"))
+    assertThat(plan.removeTrackIds).containsExactlyInAnyOrder("old1", "old2")
+    assertThat(applyLikeSpotify(playlist, plan)).containsExactly("a", "new", "b", "c")
+  }
+
+  @Test
+  fun `removes all mapped old tracks without inserting when target track is already present`() {
+    val playlist = listOf("a", "old1", "b", "old2", "new", "c")
+
+    val plan = PlaylistTrackReplacementPlan.of(playlist, mapOf("old1" to "new", "old2" to "new"))
+
+    assertThat(plan.inserts).isEmpty()
+    assertThat(plan.removeTrackIds).containsExactlyInAnyOrder("old1", "old2")
+    assertThat(applyLikeSpotify(playlist, plan)).containsExactly("a", "b", "new", "c")
   }
 
   @Test

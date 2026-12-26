@@ -4,11 +4,14 @@ import arrow.core.Either
 import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
+import de.chrgroth.spotify.control.domain.catalog.release.ReleaseCatalog
 import de.chrgroth.spotify.control.domain.catalog.release.ReleaseClassifier
+import de.chrgroth.spotify.control.domain.catalog.release.TrackTitleNormalizer
 import de.chrgroth.spotify.control.domain.error.ArtistSettingsError
 import de.chrgroth.spotify.control.domain.error.DomainError
 import de.chrgroth.spotify.control.domain.error.SingularityError
 import de.chrgroth.spotify.control.domain.model.catalog.AlbumId
+import de.chrgroth.spotify.control.domain.model.catalog.AppAlbum
 import de.chrgroth.spotify.control.domain.model.catalog.AppTrack
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistId
 import de.chrgroth.spotify.control.domain.model.catalog.ArtistSyncStatus
@@ -113,6 +116,8 @@ class SingularityService(
     val currentTrack = endPlaylist.tracks.find { it.mainArtistId == artistId }
     val addOrReplaceResult = if (currentTrack != null) {
       spotifyPlaylist.replacePlaylistTracks(accessToken, endInfo.spotifyPlaylistId, mapOf(currentTrack.trackId.value to trackId.value))
+    } else if (endPlaylist.tracks.any { it.trackId == trackId }) {
+      Unit.right()
     } else {
       spotifyPlaylist.addPlaylistTracks(accessToken, endInfo.spotifyPlaylistId, listOf(trackId.value))
     }
@@ -190,17 +195,46 @@ class SingularityService(
     if (releaseInstant <= reviewedUntil) return Unit.right()
 
     val otherAlbums = appAlbumRepository.findByArtistId(artistId)
-    if (ReleaseClassifier.isReissue(album, otherAlbums)) return Unit.right()
+    if (isSkippedRelease(album, otherAlbums)) return Unit.right()
 
-    val ownTracks = appTrackRepository.findByAlbumId(albumId).filter { it.artistId == artistId }
+    val albumTracks = appTrackRepository.findByAlbumId(albumId)
+    val ownTracks = albumTracks.filter { it.artistId == artistId }
     if (ownTracks.isEmpty()) return Unit.right()
+
+    val otherAlbumIds = otherAlbums.map { it.id }.filter { it != albumId }.toSet()
+    val tracksByAlbumId = if (otherAlbumIds.isNotEmpty()) {
+      appTrackRepository.findByAlbumIds(otherAlbumIds).filter { it.albumId != null }.groupBy { it.albumId!! }
+    } else {
+      emptyMap()
+    } + (albumId to albumTracks)
+    val artistAlbums = if (otherAlbums.any { it.id == albumId }) otherAlbums else otherAlbums + album
+    val catalog = ReleaseCatalog(mapOf(artistId to artistAlbums), tracksByAlbumId)
+    if (catalog.release(albumId)?.neverTarget == true) return Unit.right()
+
+    val newTracks = ownTracks.filterNot { track ->
+      if (ReleaseClassifier.isLiveTrackTitle(track.title)) return@filterNot true
+      val normalizedTitle = TrackTitleNormalizer.normalize(track.title)
+      catalog.candidates(artistId, normalizedTitle).any { candidate ->
+        candidate.release.album.id != albumId &&
+          ReleaseClassifier.compareReleaseDates(candidate.release.album, album) < 0
+      }
+    }
+    if (newTracks.isEmpty()) {
+      appArtistRepository.advanceSingularityReviewedUntil(artistId, releaseInstant)
+      logger.info { "Skipped release '${album.title ?: albumId.value}' (${albumId.value}) by '${artist.artistName}' (${artistId.value}): no new tracks" }
+      return Unit.right()
+    }
+
     val stagingInfo = playlistRepository.findAll().find { it.type == PlaylistType.SINGULARITY_STAGING }
       ?: return SingularityError.PLAYLISTS_NOT_CONFIGURED.left()
 
     val accessToken = spotifyAccessToken.getValidAccessToken()
-    return spotifyPlaylist.addPlaylistTracks(accessToken, stagingInfo.spotifyPlaylistId, ownTracks.map { it.id.value }).map {
+    return spotifyPlaylist.addPlaylistTracks(accessToken, stagingInfo.spotifyPlaylistId, newTracks.map { it.id.value }).map {
       appArtistRepository.advanceSingularityReviewedUntil(artistId, releaseInstant)
-      logger.info { "Staged new release '${album.title ?: albumId.value}' (${albumId.value}) by '${artist.artistName}' (${artistId.value}) as challenger(s) on '${PlaylistType.SINGULARITY_STAGING_PLAYLIST_NAME}'" }
+      logger.info {
+        "Staged ${newTracks.size} new track(s) from '${album.title ?: albumId.value}' (${albumId.value}) " +
+          "by '${artist.artistName}' (${artistId.value}) as challenger(s) on '${PlaylistType.SINGULARITY_STAGING_PLAYLIST_NAME}'"
+      }
       outboxPort.enqueue(DomainOutboxEvent.SyncPlaylistData(stagingInfo.spotifyPlaylistId))
     }
   }
@@ -248,8 +282,16 @@ class SingularityService(
     return endPlaylist to stagingPlaylist
   }
 
+  private fun isSkippedRelease(album: AppAlbum, otherAlbums: List<AppAlbum>): Boolean =
+    album.type.equals(TYPE_COMPILATION, ignoreCase = true) ||
+      ReleaseClassifier.isLiveTitle(album.title) ||
+      ReleaseClassifier.isRemaster(album, otherAlbums) ||
+      ReleaseClassifier.isReissue(album, otherAlbums)
+
   private fun toTrackInfo(trackId: TrackId, trackById: Map<TrackId, AppTrack>): SingularityTrackInfo =
     SingularityTrackInfo(trackId = trackId.value, title = trackById[trackId]?.title ?: trackId.value)
 
-  companion object : KLogging()
+  companion object : KLogging() {
+    private const val TYPE_COMPILATION = "compilation"
+  }
 }

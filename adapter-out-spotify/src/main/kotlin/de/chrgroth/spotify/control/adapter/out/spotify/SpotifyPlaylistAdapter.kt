@@ -24,6 +24,7 @@ import de.chrgroth.spotify.control.domain.model.playlist.SpotifyPlaylistItem
 import de.chrgroth.spotify.control.domain.model.user.AccessToken
 import de.chrgroth.spotify.control.domain.outbox.DomainOutboxPartition
 import de.chrgroth.spotify.control.domain.port.out.playlist.SpotifyPlaylistPort
+import de.chrgroth.spotify.control.domain.port.out.user.SpotifyAccessTokenPort
 import jakarta.enterprise.context.ApplicationScoped
 import kotlinx.serialization.json.JsonElement
 import mu.KLogging
@@ -36,18 +37,20 @@ import kotlin.time.Instant
 class SpotifyPlaylistAdapter(
   private val httpMetrics: SpotifyHttpMetrics,
   private val throttler: SpotifyRequestThrottler,
+  private val spotifyAccessToken: SpotifyAccessTokenPort,
   @param:RestClient private val apiClient: SpotifyApiRestClient,
 ) : SpotifyPlaylistPort {
 
   override fun getPlaylists(accessToken: AccessToken): Either<DomainError, List<SpotifyPlaylistItem>> {
     return try {
-      SpotifyApiAuthContext.set(accessToken)
+      val executor = PlaylistRequestExecutor(accessToken)
       val items = mutableListOf<SpotifyPlaylistItem>()
       var offset: Int? = null
       var hasNext = true
       while (hasNext) {
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val playlistsResponse = apiClient.getUserPlaylists(PLAYLISTS_PAGE_SIZE, offset)
+        val playlistsResponse = executor.execute {
+          apiClient.getUserPlaylists(PLAYLISTS_PAGE_SIZE, offset)
+        }
         items += playlistsResponse.items.map { playlist ->
           SpotifyPlaylistItem(
             id = playlist.id ?: "",
@@ -80,14 +83,15 @@ class SpotifyPlaylistAdapter(
 
   override fun getPlaylistTracks(accessToken: AccessToken, playlistId: String): Either<DomainError, Playlist> {
     return try {
-      SpotifyApiAuthContext.set(accessToken)
+      val executor = PlaylistRequestExecutor(accessToken)
       val tracks = mutableListOf<PlaylistTrack>()
       var offset: Int? = null
       var hasNext = true
       while (hasNext) {
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val tracksResponse = httpMetrics.timed("/v1/playlists/{id}/items") {
-          apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+        val tracksResponse = executor.execute {
+          httpMetrics.timed("/v1/playlists/{id}/items") {
+            apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+          }
         }
         tracks += parsePlaylistTracks(tracksResponse.items)
         val nextUrl = tracksResponse.next
@@ -145,14 +149,15 @@ class SpotifyPlaylistAdapter(
 
   override fun getPlaylistTrackAddedAtByArtist(accessToken: AccessToken, playlistId: String): Either<DomainError, Map<ArtistId, Instant>> {
     return try {
-      SpotifyApiAuthContext.set(accessToken)
+      val executor = PlaylistRequestExecutor(accessToken)
       val addedAtByArtist = mutableMapOf<ArtistId, Instant>()
       var offset: Int? = null
       var hasNext = true
       while (hasNext) {
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val tracksResponse = httpMetrics.timed("/v1/playlists/{id}/items") {
-          apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+        val tracksResponse = executor.execute {
+          httpMetrics.timed("/v1/playlists/{id}/items") {
+            apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+          }
         }
         addedAtByArtist += parsePlaylistTrackAddedAtByArtist(tracksResponse.items)
         val nextUrl = tracksResponse.next
@@ -228,12 +233,13 @@ class SpotifyPlaylistAdapter(
     trackIds: List<String>,
   ): Either<DomainError, Unit> {
     return try {
-      SpotifyApiAuthContext.set(accessToken)
+      val executor = PlaylistRequestExecutor(accessToken)
       val allItems = trackIds.map { trackId -> SpotifyRemoveTrackObject(uri = "spotify:track:$trackId") }
       allItems.chunked(REMOVE_TRACKS_BATCH_SIZE).forEach { batch ->
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val requestBody = spotifyJson.encodeToString(SpotifyRemovePlaylistTracksRequest(items = batch))
-        apiClient.removePlaylistItems(playlistId, requestBody)
+        executor.execute {
+          val requestBody = spotifyJson.encodeToString(SpotifyRemovePlaylistTracksRequest(items = batch))
+          apiClient.removePlaylistItems(playlistId, requestBody)
+        }
       }
       Unit.right()
     } catch (e: SpotifyRateLimitException) {
@@ -255,12 +261,13 @@ class SpotifyPlaylistAdapter(
     trackIds: List<String>,
   ): Either<DomainError, Unit> {
     return try {
-      SpotifyApiAuthContext.set(accessToken)
+      val executor = PlaylistRequestExecutor(accessToken)
       val uris = trackIds.map { "spotify:track:$it" }
       uris.chunked(ADD_TRACKS_BATCH_SIZE).forEach { batch ->
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val requestBody = spotifyJson.encodeToString(SpotifyAddPlaylistTracksRequest(uris = batch))
-        apiClient.addPlaylistItems(playlistId, requestBody)
+        executor.execute {
+          val requestBody = spotifyJson.encodeToString(SpotifyAddPlaylistTracksRequest(uris = batch))
+          apiClient.addPlaylistItems(playlistId, requestBody)
+        }
       }
       Unit.right()
     } catch (e: SpotifyRateLimitException) {
@@ -282,17 +289,19 @@ class SpotifyPlaylistAdapter(
     replacements: Map<String, String>,
   ): Either<DomainError, Unit> {
     return try {
-      SpotifyApiAuthContext.set(accessToken)
-      val plan = PlaylistTrackReplacementPlan.of(fetchPlaylistItemTrackIds(playlistId), replacements)
+      val executor = PlaylistRequestExecutor(accessToken)
+      val plan = PlaylistTrackReplacementPlan.of(fetchPlaylistItemTrackIds(playlistId, executor), replacements)
       plan.inserts.forEach { insert ->
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val addBody = spotifyJson.encodeToString(SpotifyAddPlaylistTracksRequest(uris = listOf("spotify:track:${insert.trackId}"), position = insert.position))
-        httpMetrics.timed("/v1/playlists/{id}/items") { apiClient.addPlaylistItems(playlistId, addBody) }
+        executor.execute {
+          val addBody = spotifyJson.encodeToString(SpotifyAddPlaylistTracksRequest(uris = listOf("spotify:track:${insert.trackId}"), position = insert.position))
+          httpMetrics.timed("/v1/playlists/{id}/items") { apiClient.addPlaylistItems(playlistId, addBody) }
+        }
       }
       plan.removeTrackIds.map { SpotifyRemoveTrackObject(uri = "spotify:track:$it") }.chunked(REMOVE_TRACKS_BATCH_SIZE).forEach { batch ->
-        throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-        val removeBody = spotifyJson.encodeToString(SpotifyRemovePlaylistTracksRequest(items = batch))
-        httpMetrics.timed("/v1/playlists/{id}/items") { apiClient.removePlaylistItems(playlistId, removeBody) }
+        executor.execute {
+          val removeBody = spotifyJson.encodeToString(SpotifyRemovePlaylistTracksRequest(items = batch))
+          httpMetrics.timed("/v1/playlists/{id}/items") { apiClient.removePlaylistItems(playlistId, removeBody) }
+        }
       }
       Unit.right()
     } catch (e: SpotifyRateLimitException) {
@@ -309,14 +318,15 @@ class SpotifyPlaylistAdapter(
   }
 
   /** All items of the playlist in order, `null` for items that are not tracks, so list indices are Spotify positions. */
-  private fun fetchPlaylistItemTrackIds(playlistId: String): List<String?> {
+  private fun fetchPlaylistItemTrackIds(playlistId: String, executor: PlaylistRequestExecutor): List<String?> {
     val trackIds = mutableListOf<String?>()
     var offset: Int? = null
     var hasNext = true
     while (hasNext) {
-      throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
-      val tracksResponse = httpMetrics.timed("/v1/playlists/{id}/items") {
-        apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+      val tracksResponse = executor.execute {
+        httpMetrics.timed("/v1/playlists/{id}/items") {
+          apiClient.getPlaylistItems(playlistId, PLAYLIST_TRACKS_PAGE_SIZE, offset)
+        }
       }
       trackIds += tracksResponse.items.map { item ->
         item?.item?.let { decodeTrack(it) }?.takeIf { it.type == TrackObject.Type.TRACK }?.id
@@ -330,6 +340,23 @@ class SpotifyPlaylistAdapter(
       }
     }
     return trackIds
+  }
+
+  /** Uses the caller's token for the first request and refreshes it after throttling for every subsequent request. */
+  private inner class PlaylistRequestExecutor(private val initialToken: AccessToken) {
+    private var firstRequest = true
+
+    fun <T> execute(block: () -> T): T {
+      throttler.throttle(DomainOutboxPartition.ToSpotifyPlaylist.key)
+      val token = if (firstRequest) {
+        firstRequest = false
+        initialToken
+      } else {
+        spotifyAccessToken.getValidAccessToken()
+      }
+      SpotifyApiAuthContext.set(token)
+      return block()
+    }
   }
 
   private fun decodeTrack(element: JsonElement): TrackObject? =
