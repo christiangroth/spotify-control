@@ -1,3 +1,12 @@
+# 0.144.2 (2026.12.29)
+
+## Bugfixes / Chore
+* Notification links for incomplete artist discographies and failed playlist syncs now open the matching page instead of a blank or missing one.
+
+
+
+---
+
 # 0.144.1 (2026.12.26)
 
 ## Bugfixes / Chore
