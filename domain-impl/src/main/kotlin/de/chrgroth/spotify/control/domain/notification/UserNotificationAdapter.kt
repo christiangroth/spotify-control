@@ -11,6 +11,8 @@ import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistCheckNotific
 import de.chrgroth.spotify.control.domain.port.out.playlist.PlaylistSyncNotificationPort
 import de.chrgroth.spotify.control.domain.port.out.user.AuthNotificationPort
 import jakarta.enterprise.context.ApplicationScoped
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.time.DayOfWeek
 
 /** Turns the domain's user-facing events into notifications (menu + push). Slack only receives system notifications. */
@@ -78,7 +80,7 @@ class UserNotificationAdapter(
         NotificationType.ARTIST_DISCOGRAPHY_GAP_DETECTED,
         "Artist discography incomplete",
         "'$name': Spotify lists $spotifyTotal release(s), catalog has $localCount. Loading the full discography.",
-        ARTISTS_LINK,
+        artistName?.let { "$CATALOG_LINK?filter=${URLEncoder.encode(it, StandardCharsets.UTF_8)}" } ?: CATALOG_LINK,
       ),
       tag = "discography-gap-${artistId.value}",
     )
@@ -90,9 +92,9 @@ class UserNotificationAdapter(
 
   companion object {
     private const val CHECKS_LINK = "/playlists/checks"
-    private const val PLAYLISTS_LINK = "/playlists"
+    private const val PLAYLISTS_LINK = "/playlists/settings"
     private const val STATS_LINK = "/stats"
-    private const val ARTISTS_LINK = "/catalog/artists"
+    private const val CATALOG_LINK = "/catalog"
     private const val HOME_LINK = "/"
     private const val SECONDS_PER_MINUTE = 60L
   }

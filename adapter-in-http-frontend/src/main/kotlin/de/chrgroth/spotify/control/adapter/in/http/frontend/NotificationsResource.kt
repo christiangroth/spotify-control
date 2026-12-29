@@ -66,7 +66,8 @@ class NotificationsResource(
   fun open(@PathParam("id") id: String): Response = httpResponseMetrics.timed("page.notifications.open") {
     val notification = notifications.listRecent().firstOrNull { it.id.value == id }
     if (notification != null && !notification.read) notifications.markRead(notification.id)
-    Response.seeOther(URI.create(notification?.link?.takeIf { it.startsWith("/") } ?: "/notifications")).build()
+    val link = notification?.link?.takeIf { it.startsWith("/") }?.let { LEGACY_LINKS[it] ?: it } ?: "/notifications"
+    Response.seeOther(URI.create(link)).build()
   }
 
   @POST
@@ -191,6 +192,9 @@ class NotificationsResource(
   data class PushDeviceRow(val endpoint: String, val label: String, val createdAt: String)
 
   companion object {
+    // Links stored by older versions pointed to an HTML fragment or a missing page; redirect them to the full pages.
+    private val LEGACY_LINKS = mapOf("/catalog/artists" to "/catalog", "/playlists" to "/playlists/settings")
+
     private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
     private fun format(instant: kotlin.time.Instant): String = DATE_TIME_FORMATTER.format(instant.toJavaInstant())

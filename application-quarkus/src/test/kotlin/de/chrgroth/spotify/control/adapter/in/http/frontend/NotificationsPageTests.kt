@@ -26,8 +26,8 @@ class NotificationsPageTests {
   @Inject
   lateinit var notifications: NotificationPort
 
-  private fun publish(title: String): String {
-    notificationService.publish(NotificationContent(NotificationType.PLAYLIST_SYNC_FAILED, title, "Reason: test", "/playlists"))
+  private fun publish(title: String, link: String = "/playlists/settings"): String {
+    notificationService.publish(NotificationContent(NotificationType.PLAYLIST_SYNC_FAILED, title, "Reason: test", link))
     return notifications.listRecent().first { it.title == title }.id.value
   }
 
@@ -53,9 +53,19 @@ class NotificationsPageTests {
     given().redirects().follow(false)
       .`when`().get("/notifications/$id/open")
       .then().statusCode(303)
-      .header("Location", endsWith("/playlists"))
+      .header("Location", endsWith("/playlists/settings"))
 
     assertThat(notifications.listRecent().first { it.id.value == id }.read).isTrue()
+  }
+
+  @Test
+  fun `opening a notification with a legacy link redirects to the full page`() {
+    val id = publish("legacy ${UUID.randomUUID()}", "/catalog/artists")
+
+    given().redirects().follow(false)
+      .`when`().get("/notifications/$id/open")
+      .then().statusCode(303)
+      .header("Location", endsWith("/catalog"))
   }
 
   @Test
