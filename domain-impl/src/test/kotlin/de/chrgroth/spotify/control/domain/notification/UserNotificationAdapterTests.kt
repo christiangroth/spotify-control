@@ -74,11 +74,12 @@ class UserNotificationAdapterTests {
 
     assertThat(content.captured.type).isEqualTo(NotificationType.ARTIST_DISCOGRAPHY_GAP_DETECTED)
     assertThat(content.captured.body).isEqualTo("'Some Artist': Spotify lists 25 release(s), catalog has 12. Loading the full discography.")
-    assertThat(content.captured.link).isEqualTo("/catalog/artists")
+    assertThat(content.captured.link).isEqualTo("/catalog?filter=Some+Artist")
     assertThat(tag.captured).isEqualTo("discography-gap-artist-1")
 
     adapter.notifyDiscographyGapDetected(ArtistId("artist-2"), null, 3, 1L)
     assertThat(content.captured.body).startsWith("'artist-2'")
+    assertThat(content.captured.link).isEqualTo("/catalog")
   }
 
   @Test
@@ -93,6 +94,7 @@ class UserNotificationAdapterTests {
     adapter.notifySyncFailed("SYNC-001")
     assertThat(content.captured.type).isEqualTo(NotificationType.PLAYLIST_SYNC_FAILED)
     assertThat(content.captured.body).isEqualTo("Reason: SYNC-001")
+    assertThat(content.captured.link).isEqualTo("/playlists/settings")
 
     adapter.notifyTokenRefreshFailed()
     assertThat(content.captured.type).isEqualTo(NotificationType.SPOTIFY_LOGIN_INVALID)
