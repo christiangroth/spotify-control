@@ -302,8 +302,9 @@
                     results.innerHTML = '';
                     return;
                 }
-                fetch(urlBuilder(value))
-                    .then(function(r) { return r.json(); })
+                results.setAttribute('aria-busy', 'true');
+                spctlLoading.track(fetch(urlBuilder(value)).then(function(r) { return r.json(); }))
+                    .finally(function() { results.removeAttribute('aria-busy'); })
                     .then(function(options) {
                         renderPickerOptions(results, options, function(option) {
                             hidden.value = option.id;

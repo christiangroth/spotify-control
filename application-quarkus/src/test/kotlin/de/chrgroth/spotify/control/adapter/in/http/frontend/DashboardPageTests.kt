@@ -19,6 +19,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlinx.datetime.LocalDate
 import org.hamcrest.CoreMatchers.containsString
+import org.hamcrest.CoreMatchers.not
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -168,14 +169,27 @@ class DashboardPageTests {
   }
 
   @Test
-  fun `dashboard page includes centralized navigation loading indicator`() {
+  fun `dashboard page includes centralized loading feedback`() {
     given()
       .`when`()
       .get("/dashboard")
       .then()
       .statusCode(200)
       .body(containsString("""id="app-nav-progress""""))
-      .body(containsString("""src="/nav-loading.js""""))
+      .body(containsString("""id="app-loader""""))
+      .body(containsString("""<script src="/loading.js"></script>"""))
+      .body(not(containsString("nav-loading.js")))
+  }
+
+  @Test
+  fun `loading script is served`() {
+    given()
+      .`when`()
+      .get("/loading.js")
+      .then()
+      .statusCode(200)
+      .body(containsString("window.spctlLoading"))
+      .body(containsString("data-loading"))
   }
 
   @Test

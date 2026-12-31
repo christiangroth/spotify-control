@@ -196,14 +196,14 @@
                 const value = this.value;
                 clearTimeout(filterTimeout);
                 filterTimeout = setTimeout(function() {
-                    fetch('/catalog/artists?filter=' + encodeURIComponent(value))
-                        .then(function(r) { return r.text(); })
-                        .then(function(html) {
-                            document.getElementById('artist-list-container').innerHTML = html;
-                        });
+                    spctlLoading.loadInto(document.getElementById('artist-list-container'), '/catalog/artists?filter=' + encodeURIComponent(value)).catch(function() {});
                 }, 300);
             });
         })();
+
+        function reloadArtistList() {
+            spctlLoading.loadInto(document.getElementById('artist-list-container'), '/catalog/artists?filter=' + encodeURIComponent(document.getElementById('catalog-filter').value)).catch(function() {});
+        }
 
         function toggleArtistAlbums(row, artistId) {
             const albumsRow = document.getElementById('albums-row-' + artistId);
@@ -211,9 +211,7 @@
             if (albumsRow.style.display === 'none') {
                 albumsRow.style.display = '';
                 const container = document.getElementById('albums-container-' + artistId);
-                fetch('/catalog/artists/' + encodeURIComponent(artistId) + '/albums')
-                    .then(function(r) { return r.text(); })
-                    .then(function(html) { container.innerHTML = html; });
+                spctlLoading.loadInto(container, '/catalog/artists/' + encodeURIComponent(artistId) + '/albums').catch(function() {});
             } else {
                 albumsRow.style.display = 'none';
             }
@@ -225,9 +223,7 @@
             if (tracksRow.style.display === 'none') {
                 tracksRow.style.display = '';
                 const container = document.getElementById('tracks-container-' + albumId);
-                fetch('/catalog/albums/' + encodeURIComponent(albumId) + '/tracks')
-                    .then(function(r) { return r.text(); })
-                    .then(function(html) { container.innerHTML = html; });
+                spctlLoading.loadInto(container, '/catalog/albums/' + encodeURIComponent(albumId) + '/tracks').catch(function() {});
             } else {
                 tracksRow.style.display = 'none';
             }
@@ -248,9 +244,7 @@
                 e.stopPropagation();
                 const artistId = setShallowBtn.dataset.artistId;
                 postWithButton(setShallowBtn, '/settings/playback/artists/' + encodeURIComponent(artistId) + '/set-shallow', '{catalog:catalogSetShallowSuccessMessage()}', '{catalog:catalogSetShallowErrorPrefix()}', function() {
-                    fetch('/catalog/artists?filter=' + encodeURIComponent(document.getElementById('catalog-filter').value))
-                        .then(function(r) { return r.text(); })
-                        .then(function(html) { document.getElementById('artist-list-container').innerHTML = html; });
+                    reloadArtistList();
                 });
                 return;
             }
@@ -259,9 +253,7 @@
                 e.stopPropagation();
                 const artistId = setSyncBtn.dataset.artistId;
                 postWithButton(setSyncBtn, '/settings/playback/artists/' + encodeURIComponent(artistId) + '/set-sync', '{catalog:catalogSetSyncSuccessMessage()}', '{catalog:catalogSetSyncErrorPrefix()}', function() {
-                    fetch('/catalog/artists?filter=' + encodeURIComponent(document.getElementById('catalog-filter').value))
-                        .then(function(r) { return r.text(); })
-                        .then(function(html) { document.getElementById('artist-list-container').innerHTML = html; });
+                    reloadArtistList();
                 });
                 return;
             }

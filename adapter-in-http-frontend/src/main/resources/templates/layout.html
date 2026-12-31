@@ -10,6 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="SpCtl">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#121212">
+    <script src="/loading.js"></script>
     <link rel="stylesheet" href="/webjars/bootstrap/css/bootstrap.min.css">
     <link rel="stylesheet" href="/webjars/bootstrap-icons/font/bootstrap-icons.min.css">
     <style>
@@ -483,21 +484,38 @@
         .sse-flash {
             animation: sse-flash-pulse 1s ease-out;
         }
-        /* Top navigation progress bar shown after a short delay on page transitions */
+        /* Loading feedback (see /loading.js): top bar for navigations and tracked requests, boot loader,
+           fade-in of the page content. The boot state hides the content only via opacity, so layout,
+           scripts and UI tests keep working. */
         @keyframes app-nav-progress-slide {
             0%   { transform: translateX(-100%); }
             100% { transform: translateX(350%); }
         }
+        @keyframes app-fade-in {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: none; }
+        }
+        @keyframes app-loader-appear {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+        @keyframes app-loader-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50%      { transform: scale(0.92); opacity: 0.75; }
+        }
+        @keyframes app-loader-spin {
+            to { transform: rotate(360deg); }
+        }
         .app-nav-progress {
             position: fixed;
-            top: 0;
+            top: env(safe-area-inset-top, 0px);
             left: 0;
             right: 0;
             height: 3px;
             z-index: 2000;
             pointer-events: none;
             opacity: 0;
-            background-color: rgba(29, 185, 84, 0.18);
+            background-color: color-mix(in srgb, var(--spotify-green) 18%, transparent);
             overflow: hidden;
             transition: opacity 150ms ease;
         }
@@ -507,7 +525,7 @@
             width: 35%;
             height: 100%;
             background-color: var(--spotify-green);
-            box-shadow: 0 0 8px rgba(29, 185, 84, 0.6);
+            box-shadow: 0 0 8px color-mix(in srgb, var(--spotify-green) 60%, transparent);
             transform: translateX(-100%);
         }
         .app-nav-progress.active {
@@ -516,13 +534,84 @@
         .app-nav-progress.active::before {
             animation: app-nav-progress-slide 1.1s ease-in-out infinite;
         }
+        .app-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 1990;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 200ms ease;
+        }
+        html[data-loading] .app-loader {
+            animation: app-loader-appear 200ms ease 150ms both;
+        }
+        html:not([data-loading]) .app-loader {
+            visibility: hidden;
+        }
+        .app-loader-ring {
+            position: relative;
+            width: 72px;
+            height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .app-loader-ring::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 3px solid var(--color-border);
+            border-top-color: var(--spotify-green);
+            animation: app-loader-spin 0.9s linear infinite;
+        }
+        .app-loader-logo {
+            width: 40px;
+            height: 40px;
+            animation: app-loader-pulse 1.6s ease-in-out infinite;
+        }
+        html[data-loading] .app-page-container,
+        html[data-loading] .login-shell {
+            opacity: 0;
+        }
+        /* backwards (not both): no transform stays behind, so position: fixed descendants keep working */
+        html[data-loaded] .app-page-container > *,
+        html[data-loaded] .login-shell,
+        .app-fresh {
+            animation: app-fade-in 250ms ease-out backwards;
+        }
+        html[data-loaded] .app-page-container > :nth-child(2) { animation-delay: 25ms; }
+        html[data-loaded] .app-page-container > :nth-child(3) { animation-delay: 50ms; }
+        html[data-loaded] .app-page-container > :nth-child(4) { animation-delay: 75ms; }
+        html[data-loaded] .app-page-container > :nth-child(5) { animation-delay: 100ms; }
+        html[data-loaded] .app-page-container > :nth-child(n+6) { animation-delay: 125ms; }
+        [aria-busy="true"] {
+            opacity: 0.55;
+            transition: opacity 150ms ease;
+        }
         @media (prefers-reduced-motion: reduce) {
-            .app-nav-progress {
+            .app-nav-progress,
+            .app-loader,
+            [aria-busy="true"] {
                 transition: none;
             }
             .app-nav-progress.active::before {
                 width: 100%;
                 transform: none;
+                animation: none;
+            }
+            html[data-loading] .app-loader {
+                animation: none;
+                opacity: 1;
+            }
+            .app-loader-ring::before,
+            .app-loader-logo,
+            html[data-loaded] .app-page-container > *,
+            html[data-loaded] .login-shell,
+            .app-fresh {
                 animation: none;
             }
         }
@@ -583,6 +672,9 @@
 </head>
 <body>
     <div id="app-nav-progress" class="app-nav-progress" role="progressbar" aria-label="{msg:layoutLoadingLabel()}" aria-hidden="true"></div>
+    <div id="app-loader" class="app-loader" role="status" aria-label="{msg:layoutLoadingLabel()}" data-testid="app-loader">
+        <div class="app-loader-ring"><img class="app-loader-logo" src="/favicon.svg" alt=""></div>
+    </div>
     {#insert appHeader}
     <header class="app-header" data-testid="app-header">
         <div class="app-header-row">
@@ -629,7 +721,6 @@
     <script src="/sse-utils.js"></script>
     <script src="/language-utils.js"></script>
     <script src="/sw-register.js"></script>
-    <script src="/nav-loading.js"></script>
     {#insert scripts}{/insert}
     {#insert navbarSse}
     <script>
